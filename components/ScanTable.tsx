@@ -5,6 +5,7 @@ import type { ScanRow } from "@/lib/scan";
 import { ScoreBar, VerdictBadge, Delta } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num } from "@/lib/format";
 import { useLiveTape } from "@/components/LiveTapeContext";
+import Sparkline from "@/components/Sparkline";
 
 type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float" | "weekly";
 
@@ -189,6 +190,7 @@ export default function ScanTable({
                   <ScoreBar score={finalScore(r)} width={38} />
                 )}
                 <span className="num text-[14px] font-semibold">{r.symbol}</span>
+                <Sparkline symbol={r.symbol} exchange={r.exchange} width={52} height={18} />
                 <span className="rounded bg-[#161d28] px-1 py-0.5 text-[9px] uppercase text-[var(--color-dim2)]">
                   {r.exchange === "AMEX" ? "NYSE A" : r.exchange}
                 </span>
@@ -260,6 +262,9 @@ export default function ScanTable({
               <th className="px-2 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)]">
                 股票
               </th>
+              <th className="hidden px-1 py-2 text-center text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)] lg:table-cell">
+                當日走勢
+              </th>
               <th className="px-2 py-2 text-right">
                 {head("changePct", mode === "premarket" ? "盤前升幅" : "升幅")}
               </th>
@@ -315,6 +320,9 @@ export default function ScanTable({
                       {r.name}
                     </div>
                   </a>
+                </td>
+                <td className="hidden px-1 py-2.5 text-center lg:table-cell">
+                  <Sparkline symbol={r.symbol} exchange={r.exchange} width={64} height={22} />
                 </td>
                 <td className="px-2 py-2.5 text-right">
                   <div className="num font-semibold">{money(livePrice(r))}</div>
@@ -411,7 +419,7 @@ export default function ScanTable({
             ))}
             {view.length === 0 && (
               <tr>
-                <td colSpan={12} className="px-4 py-12 text-center text-[13px] text-[var(--color-dim2)]">
+                <td colSpan={13} className="px-4 py-12 text-center text-[13px] text-[var(--color-dim2)]">
                   這個條件下沒有符合的股票 — 試下切換上面的策略分頁。
                 </td>
               </tr>
