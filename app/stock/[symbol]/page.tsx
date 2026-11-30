@@ -14,6 +14,7 @@ import AiInsightCard from "@/components/AiInsightCard";
 import AutoRefresh from "@/components/AutoRefresh";
 import { LiveProvider } from "@/components/LiveContext";
 import LivePrice from "@/components/LivePrice";
+import LiveStat from "@/components/LiveStat";
 import { FactorRow, Stat, VerdictBadge, scoreColor } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num, pct, sectorLabel } from "@/lib/format";
 
@@ -163,20 +164,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             tone={a.quote.floatShares !== null && a.quote.floatShares < 1e7 ? "warn" : "default"}
           />
           <Stat label="市值" value={compact(a.quote.marketCap)} />
-          <Stat
-            label="距今日高點"
-            value={m.pullbackFromHodPct !== null ? `-${m.pullbackFromHodPct.toFixed(2)}%` : "—"}
-            tone={
-              m.pullbackFromHodPct === null
-                ? "default"
-                : m.pullbackFromHodPct > 8
-                  ? "down"
-                  : m.pullbackFromHodPct > 2
-                    ? "warn"
-                    : "default"
-            }
-            hint={m.hod ? `高點 ${money(m.hod)}` : undefined}
-          />
+          <LiveStat hod={m.hod} initialPullback={m.pullbackFromHodPct} />
           <Stat
             label="VWAP"
             value={m.vwap ? money(m.vwap) : "—"}

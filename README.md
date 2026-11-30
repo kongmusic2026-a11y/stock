@@ -39,6 +39,7 @@
 | **即時新聞** | Google News RSS + Yahoo RSS 合併去重，自動過濾期權鏈與持股申報噪音，用來解釋「為什麼今天在漲」 |
 | **AI 解讀** | DeepInfra 上的 DeepSeek，把量化快照＋新聞標題變成 3–4 句人話判斷（可選，需 API key） |
 | **自動更新** | 開市中每 60 秒刷新掃描、每 30 秒刷新個股 |
+| **每秒報價** | 用 SSE 串流 TradingView 的 tick：個股 header 即時跳價、正在形成的 5 分鐘 K 線逐秒更新、掃描榜前 8 隻即時跳價 |
 | **多因子評分** | 六大維度 0–100 分，逐項列出得分理由與具體數字，唔係黑盒 |
 | **風險燈號** | 獨立於評分的 1–5 風險等級（細價股、低流通、熔斷、稀釋風險） |
 | **交易計劃** | 入場區間、止蝕、目標 1／2、股數、名義金額、單筆風險金額、R:R 品質 |
@@ -145,6 +146,21 @@
 
 TradingView 的 `relative_volume_10d_calc` 欄位經常回傳四位數的荒謬值（實測見過 1553×）。
 本系統用 `成交量 ÷ 10 日平均量 ÷ 當日已過時段比例` 自行計算，結果與直覺一致。
+
+### 每秒報價是怎樣做到的
+
+瀏覽器無法直接連 TradingView 的報價 socket（握手綁定 `Origin: tradingview.com`），而「每秒開一次 HTTP」
+等於每秒開一條 WebSocket，會即刻被限流。所以：
+
+```
+瀏覽器 ──EventSource──▶ /api/stream/[symbol] ──WebSocket──▶ data.tradingview.com
+                          （一條連線，推播所有 tick）
+```
+
+- `quote_create_session` + `quote_fast_symbols` 之後，TradingView 每 1–2 秒推一次 `qsd`/`qsf`
+- 後端把 tick 轉成 SSE 的 `event: tick`，前端 `LiveProvider` 用一個連線共享給 header、圖表、統計
+- Vercel function 有壽命上限，所以串流 50 秒後主動關閉，`EventSource` 會自動重連
+- 掃描榜用 `?symbols=` 一次訂閱前 8 隻，仍然只有一條連線
 
 ### 為咩 K 線用 TradingView WebSocket
 

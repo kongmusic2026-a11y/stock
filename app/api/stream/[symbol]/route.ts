@@ -25,7 +25,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
   const { symbol } = await params;
   const url = new URL(request.url);
   const exchange = url.searchParams.get("exchange") ?? "NASDAQ";
-  const full = `${exchange}:${symbol.toUpperCase()}`;
+  const explicit = url.searchParams.get("symbols");
+  // One socket can feed a whole shortlist; the scan table uses this to make its
+  // top rows tick without opening a connection per row.
+  const list = explicit
+    ? explicit
+        .split(",")
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 12)
+    : [`${exchange}:${symbol.toUpperCase()}`];
+  const full = list[0];
 
   const encoder = new TextEncoder();
   let ws: WebSocket | null = null;
@@ -85,9 +95,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
         const sendUp = (m: string, p: unknown[]) => ws?.send(frame(JSON.stringify({ m, p })));
         sendUp("set_auth_token", ["unauthorized_user_token"]);
         sendUp("quote_create_session", [quoteSession]);
-        sendUp("quote_add_symbols", [quoteSession, full]);
-        sendUp("quote_fast_symbols", [quoteSession, full]);
-        send("open", { symbol: full });
+        sendUp("quote_add_symbols", [quoteSession, ...list]);
+        sendUp("quote_fast_symbols", [quoteSession, ...list]);
+        send("open", { symbols: list });
       });
 
       ws.on("message", (buf: WebSocket.RawData) => {

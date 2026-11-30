@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScanRow } from "@/lib/scan";
 import { ScoreBar, VerdictBadge, Delta } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num } from "@/lib/format";
+import { useLiveTape } from "@/components/LiveTapeContext";
 
 type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float" | "weekly";
 
@@ -35,6 +36,14 @@ export default function ScanTable({
   });
   const [q, setQ] = useState("");
   const [onlyBuy, setOnlyBuy] = useState(false);
+  const tape = useLiveTape();
+
+  /** Streaming price wins over the snapshot for display purposes only. */
+  const livePrice = (r: ScanRow) => tape[r.symbol]?.price ?? r.price;
+  const liveChange = (r: ScanRow) =>
+    tape[r.symbol]?.changePct ?? (mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct);
+  const livePullback = (r: ScanRow) =>
+    r.dayHigh && r.dayHigh > 0 ? ((r.dayHigh - livePrice(r)) / r.dayHigh) * 100 : r.pullbackPct;
 
   const primaryChange = (r: ScanRow) =>
     mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct;
@@ -200,8 +209,8 @@ export default function ScanTable({
             <div className="mt-0.5 truncate pl-[46px] text-[11px] text-[var(--color-dim2)]">{r.name}</div>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[46px] text-[12px]">
-              <span className="num font-medium">{money(r.price)}</span>
-              <Delta value={primaryChange(r)} />
+              <span className="num font-medium">{money(livePrice(r))}</span>
+              <Delta value={liveChange(r)} />
               <span className="num text-[var(--color-dim)]">
                 RVOL {r.rvol ? `${r.rvol.toFixed(1)}×` : "—"}
               </span>
@@ -210,7 +219,7 @@ export default function ScanTable({
                   (r.pullbackPct ?? 0) > 8 ? "text-[var(--color-down)]" : "text-[var(--color-dim)]"
                 }`}
               >
-                距高點 {r.pullbackPct === null ? "—" : `-${r.pullbackPct.toFixed(1)}%`}
+                距高點 {livePullback(r) === null ? "—" : `-${(livePullback(r) as number).toFixed(1)}%`}
               </span>
               {r.perfWeek !== null && (
                 <span className="num text-[var(--color-dim)]">
@@ -300,7 +309,7 @@ export default function ScanTable({
                   </a>
                 </td>
                 <td className="px-2 py-2.5 text-right">
-                  <div className="num font-semibold">{money(r.price)}</div>
+                  <div className="num font-semibold">{money(livePrice(r))}</div>
                   {mode === "premarket" ? (
                     <>
                       <Delta value={r.premarketChangePct ?? r.changePct} />
@@ -309,7 +318,7 @@ export default function ScanTable({
                       </div>
                     </>
                   ) : (
-                    <Delta value={r.changePct} />
+                    <Delta value={liveChange(r)} />
                   )}
                 </td>
                 <td className="hidden px-2 py-2.5 text-right sm:table-cell">
@@ -328,16 +337,16 @@ export default function ScanTable({
                 <td className="px-2 py-2.5 text-right">
                   <span
                     className={`num ${
-                      r.pullbackPct === null
+                      livePullback(r) === null
                         ? "text-[var(--color-dim2)]"
-                        : r.pullbackPct > 8
+                        : (livePullback(r) as number) > 8
                           ? "text-[var(--color-down)]"
-                          : r.pullbackPct > 2
+                          : (livePullback(r) as number) > 2
                             ? "text-[var(--color-warn)]"
                             : "text-[var(--color-dim)]"
                     }`}
                   >
-                    {r.pullbackPct === null ? "—" : `-${r.pullbackPct.toFixed(1)}%`}
+                    {livePullback(r) === null ? "—" : `-${(livePullback(r) as number).toFixed(1)}%`}
                   </span>
                 </td>
                 <td className="px-2 py-2.5 text-right">

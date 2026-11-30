@@ -3,6 +3,7 @@ import { runScan } from "@/lib/scan";
 import ScanTable from "@/components/ScanTable";
 import SessionBar from "@/components/SessionBar";
 import AutoRefresh from "@/components/AutoRefresh";
+import { LiveTapeProvider } from "@/components/LiveTapeContext";
 import { Delta } from "@/components/ui";
 import { formatEt } from "@/lib/market/clock";
 import { sectorLabel } from "@/lib/format";
@@ -165,7 +166,14 @@ export default async function HomePage({
         )}
       </div>
 
-      <ScanTable rows={data.rows} mode={(data.preset.scoreMode ?? "session") as "session" | "premarket" | "pullback"} />
+      <LiveTapeProvider
+        symbols={data.rows.slice(0, 8).map((r) => `${r.exchange}:${r.symbol}`)}
+      >
+        <ScanTable
+          rows={data.rows}
+          mode={(data.preset.scoreMode ?? "session") as "session" | "premarket" | "pullback"}
+        />
+      </LiveTapeProvider>
 
       {data.clock.status !== "open" && (
         <p className="px-1 text-[11.5px] leading-relaxed text-[var(--color-dim2)]">
