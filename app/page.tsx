@@ -134,7 +134,7 @@ export default async function HomePage({
         <PresetTabs presets={data.presets} active={data.preset.id} />
       </div>
 
-      <ScanTable rows={data.rows} mode={data.preset.scoreMode ?? "session"} />
+      <ScanTable rows={data.rows} mode={(data.preset.scoreMode ?? "session") as "session" | "premarket" | "pullback"} />
 
       {data.clock.status !== "open" && (
         <p className="px-1 text-[11.5px] leading-relaxed text-[var(--color-dim2)]">

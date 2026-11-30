@@ -43,7 +43,12 @@ export async function runScan(presetId: string | null | undefined): Promise<Scan
       ...q,
       pullbackPct:
         q.dayHigh && q.dayHigh > 0 ? ((q.dayHigh - q.price) / q.dayHigh) * 100 : null,
-      quick: quickScore(q, spyChangePct, preset.scoreMode ?? "session"),
+      quick: quickScore(
+        q,
+        spyChangePct,
+        preset.scoreMode ?? "session",
+        clock.status === "pre",
+      ),
     }))
     .sort((a, b) => b.quick.score - a.quick.score);
 

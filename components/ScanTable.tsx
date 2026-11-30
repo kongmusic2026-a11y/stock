@@ -5,7 +5,7 @@ import type { ScanRow } from "@/lib/scan";
 import { ScoreBar, VerdictBadge, Delta } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num } from "@/lib/format";
 
-type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float";
+type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float" | "weekly";
 
 function RiskPips({ risk }: { risk: number }) {
   const color = risk >= 4 ? "#ff4d5e" : risk === 3 ? "#f5a524" : "#1fd67f";
@@ -27,7 +27,7 @@ export default function ScanTable({
   mode = "session",
 }: {
   rows: ScanRow[];
-  mode?: "session" | "premarket";
+  mode?: "session" | "premarket" | "pullback";
 }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
     key: "score",
@@ -62,6 +62,8 @@ export default function ScanTable({
           return r.quick.risk;
         case "float":
           return r.floatShares ?? r.totalShares ?? Number.MAX_SAFE_INTEGER;
+        case "weekly":
+          return r.perfWeek ?? 0;
       }
     };
     return [...filtered].sort((a, b) => (sort.dir === "asc" ? get(a) - get(b) : get(b) - get(a)));
@@ -137,6 +139,12 @@ export default function ScanTable({
               >
                 距高點 {r.pullbackPct === null ? "—" : `-${r.pullbackPct.toFixed(1)}%`}
               </span>
+              {r.perfWeek !== null && (
+                <span className="num text-[var(--color-dim)]">
+                  1週 {r.perfWeek >= 0 ? "+" : ""}
+                  {r.perfWeek.toFixed(0)}%
+                </span>
+              )}
               <RiskPips risk={r.quick.risk} />
             </div>
 
@@ -165,6 +173,7 @@ export default function ScanTable({
               <th className="px-2 py-2 text-right">
                 {head("changePct", mode === "premarket" ? "盤前升幅" : "升幅")}
               </th>
+              <th className="hidden px-2 py-2 text-right sm:table-cell">{head("weekly", "1週")}</th>
               <th className="px-2 py-2 text-right">{head("pullback", "距高點")}</th>
               <th className="px-2 py-2 text-right">{head("rvol", "RVOL")}</th>
               <th className="hidden px-2 py-2 text-right sm:table-cell">{head("volume", "成交量")}</th>
@@ -213,6 +222,19 @@ export default function ScanTable({
                   ) : (
                     <Delta value={r.changePct} />
                   )}
+                </td>
+                <td className="hidden px-2 py-2.5 text-right sm:table-cell">
+                  <span
+                    className={`num ${
+                      (r.perfWeek ?? 0) > 15
+                        ? "text-[#1fd67f]"
+                        : (r.perfWeek ?? 0) < 0
+                          ? "text-[var(--color-down)]/80"
+                          : "text-[var(--color-dim)]"
+                    }`}
+                  >
+                    {r.perfWeek === null ? "—" : `${r.perfWeek >= 0 ? "+" : ""}${r.perfWeek.toFixed(0)}%`}
+                  </span>
                 </td>
                 <td className="px-2 py-2.5 text-right">
                   <span
@@ -277,7 +299,7 @@ export default function ScanTable({
             ))}
             {view.length === 0 && (
               <tr>
-                <td colSpan={11} className="px-4 py-12 text-center text-[13px] text-[var(--color-dim2)]">
+                <td colSpan={12} className="px-4 py-12 text-center text-[13px] text-[var(--color-dim2)]">
                   這個條件下沒有符合的股票 — 試下切換上面的策略分頁。
                 </td>
               </tr>

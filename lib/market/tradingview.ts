@@ -131,7 +131,10 @@ export interface ScanOptions {
   exchanges?: string[];
   minPremarketChange?: number;
   minPremarketVolume?: number;
-  sortBy?: "change" | "volume" | "average_volume_10d_calc" | "premarket_change";
+  /** 1-week performance filter (5 trading days) */
+  minPerfWeek?: number;
+  maxPerfWeek?: number;
+  sortBy?: "change" | "volume" | "average_volume_10d_calc" | "premarket_change" | "Perf.W";
   limit?: number;
 }
 
@@ -156,6 +159,8 @@ export async function scanMarket(opts: ScanOptions = {}): Promise<Quote[]> {
     minChangePct,
     opts.minPremarketChange,
     opts.minPremarketVolume,
+    opts.minPerfWeek,
+    opts.maxPerfWeek,
     maxChangePct,
     minVolume,
     minPrice,
@@ -179,6 +184,12 @@ export async function scanMarket(opts: ScanOptions = {}): Promise<Quote[]> {
     }
     if (opts.minPremarketVolume !== undefined) {
       filter.push({ left: "premarket_volume", operation: "greater", right: opts.minPremarketVolume });
+    }
+    if (opts.minPerfWeek !== undefined) {
+      filter.push({ left: "Perf.W", operation: "greater", right: opts.minPerfWeek });
+    }
+    if (opts.maxPerfWeek !== undefined) {
+      filter.push({ left: "Perf.W", operation: "less", right: opts.maxPerfWeek });
     }
     if (maxChangePct !== undefined) {
       filter.push({ left: "change", operation: "less", right: maxChangePct });

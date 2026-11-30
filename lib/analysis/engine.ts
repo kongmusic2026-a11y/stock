@@ -872,66 +872,107 @@ export interface QuickScore {
 export function quickScore(
   q: Quote,
   spyChangePct: number | null = null,
-  mode: "session" | "premarket" = "session",
+  mode: "session" | "premarket" | "pullback" = "session",
+  preferPremarket = false,
 ): QuickScore {
   const tags: string[] = [];
   let s = 0;
 
+  // Weights sum to exactly 100 so the score shares its thresholds with the
+  // deep engine. (It used to max out at 76, which made "STRONG_BUY" unreachable.)
+  const today =
+    mode === "premarket"
+      ? (q.premarketChangePct ?? q.changePct)
+      : mode === "pullback" && preferPremarket && q.premarketChangePct !== null
+        ? q.premarketChangePct
+        : q.changePct;
+
+  // ① relative volume — 22
+  // On a breakout screen you want volume expansion. On a pullback screen the
+  // opposite: a healthy pullback is a QUIET one, so the curve peaks near 1x.
   const rvol = q.rvol ?? 1;
-  s += clamp(((rvol - 0.8) / 4.2) * 20, 0, 20);
-  if (rvol >= 3) tags.push(`RVOL ${rvol.toFixed(1)}×`);
+  if (mode === "pullback") {
+    if (rvol >= 0.8 && rvol <= 1.6) s += 20;
+    else if (rvol > 1.6 && rvol <= 3) s += 14;
+    else if (rvol > 3) s += 8; // heavy volume on a red day can be distribution
+    else if (rvol >= 0.4) s += 12;
+    else s += 5;
+  } else {
+    s += clamp(((rvol - 0.8) / 4.2) * 22, 0, 22);
+    if (rvol >= 3) tags.push(`RVOL ${rvol.toFixed(1)}×`);
+  }
 
-  // In a pre-market scan the actionable number is the gap, not the previous
-  // session's move — score on whichever one the user is actually looking at.
-  const c = mode === "premarket" ? (q.premarketChangePct ?? q.changePct) : q.changePct;
-  if (c < 3) s += 2;
-  else if (c < 8) s += 9;
-  else if (c <= 30) s += 16;
-  else if (c <= 60) s += 12;
-  else s += 7;
+  // ② today's move — 18 (a red day is GOOD in a pullback screen)
+  if (mode === "pullback") {
+    if (today > 8) s += 4;
+    else if (today > 0) s += 9;
+    else if (today >= -3) s += 18;
+    else if (today >= -7) s += 13;
+    else s += 5;
+  } else {
+    if (today < 3) s += 3;
+    else if (today < 8) s += 10;
+    else if (today <= 30) s += 18;
+    else if (today <= 60) s += 12;
+    else s += 7;
+  }
 
-  // liquidity / tradability
-  let liq = 10;
-  if (q.price < 2) liq -= 6;
-  else if (q.price < 5) liq -= 3;
-  if ((q.avgVolume10d ?? 0) < 5e5) liq -= 5;
-  else if ((q.avgVolume10d ?? 0) < 2e6) liq -= 2;
-  if (q.floatShares !== null && q.floatShares < 1e7) liq -= 3;
-  s += clamp(liq, 0, 10);
+  // ③ tradability — 14
+  let liq = 14;
+  if (q.price < 2) liq -= 9;
+  else if (q.price < 5) liq -= 5;
+  else if (q.price < 10) liq -= 2;
+  if ((q.avgVolume10d ?? 0) < 5e5) liq -= 7;
+  else if ((q.avgVolume10d ?? 0) < 2e6) liq -= 3;
+  const floatEarly = q.floatShares ?? q.totalShares;
+  if (floatEarly !== null && floatEarly < 1e7) liq -= 4;
+  s += clamp(liq, 0, 14);
 
+  // ④ pre-market — 8
   const pre = q.premarketChangePct;
-  s += pre === null ? 5 : pre > 5 ? 10 : pre > 0 ? 8 : 4;
+  s += pre === null ? 4 : pre > 5 ? 8 : pre > 0 ? 6 : pre > -3 ? 3 : 1;
 
+  // ⑤ relative strength vs SPY — 14
   const rel = spyChangePct !== null ? q.changePct - spyChangePct : null;
-  s += rel === null ? 6 : clamp(rel * 0.8, -6, 12);
+  s += rel === null ? 7 : clamp(rel * 0.9, -7, 14);
 
-  s += q.perfWeek !== null ? clamp(q.perfWeek / 3, -4, 8) : 4;
+  // ⑥ multi-day trend — 10
+  const pw = q.perfWeek;
+  s +=
+    pw === null ? 5 : pw > 40 ? 10 : pw > 25 ? 8.5 : pw > 15 ? 7 : pw > 5 ? 5 : pw > 0 ? 3 : pw > -10 ? 1 : 0;
 
-  if (q.floatShares !== null && q.floatShares < 2e7) tags.push("低流通");
+  // ⑦ how far below the session high — 14
+  const pullback =
+    q.dayHigh && q.dayHigh > 0 ? ((q.dayHigh - q.price) / q.dayHigh) * 100 : null;
+  if (pullback === null) s += 7;
+  else if (pullback > 20) s += 0;
+  else if (pullback > 12) s += 3;
+  else if (pullback > 8) s += 7;
+  else if (pullback > 5) s += 11;
+  else if (pullback >= 1.5) s += 14;
+  else s += 10;
+
+  if (floatEarly !== null && floatEarly < 2e7) tags.push("低流通");
   if (q.price < 5) tags.push("細價股");
-  if (c > 40) tags.push("爆炒");
+  if (today > 40) tags.push("爆炒");
   if (q.marketCap !== null && q.marketCap > 1e10) tags.push("大市值");
-  if (q.premarketChangePct !== null && q.premarketChangePct > 5) tags.push("盤前強");
+  if (pre !== null && pre > 5) tags.push("盤前強");
+  if (pw !== null && pw > 15) tags.push(`1週 +${pw.toFixed(0)}%`);
+  if (pullback !== null && pullback > 12) tags.push(`距高 -${pullback.toFixed(0)}%`);
 
   let score = Math.round(clamp(s, 0, 100));
 
-  // The snapshot already knows how far below the session high the stock is,
-  // so the list can apply the deep engine's most important veto: a stock that
-  // has given back most of its move is not a dip, it is a fade.
-  const pullback =
-    q.dayHigh && q.dayHigh > 0 ? ((q.dayHigh - q.price) / q.dayHigh) * 100 : null;
-  if (pullback !== null && pullback > TUNING.dip.broken) score = Math.min(score, 40);
-  else if (pullback !== null && pullback > TUNING.dip.okTop) score = Math.min(score, 55);
-
-  // Same hard gates as the deep engine so the list never hypes junk.
+  // Hard gates — same vetoes as the deep engine.
   const caps: number[] = [];
   if (q.price < 1) { caps.push(20); tags.push("股價 <$1"); }
   if (q.volume < 300_000) caps.push(30);
-  if (q.price < 3 && c > 30) caps.push(50);
-  if (c > 60) caps.push(55);
-  if (q.floatShares !== null && q.floatShares < 5e6) caps.push(58);
+  if (q.price < 3 && today > 30) caps.push(50);
+  if (today > 60) caps.push(55);
+  if (floatEarly !== null && floatEarly < 5e6) caps.push(58);
   if (q.floatShares === null && q.totalShares === null) caps.push(65);
   if (q.avgVolume10d !== null && q.avgVolume10d < 3e5) caps.push(45);
+  if (pullback !== null && pullback > TUNING.dip.broken) caps.push(40);
+  else if (pullback !== null && pullback > TUNING.dip.okTop) caps.push(55);
   score = Math.min(score, ...caps);
 
   const verdict: Verdict =
@@ -943,17 +984,19 @@ export function quickScore(
           ? "WAIT"
           : "AVOID";
 
-  const float = q.floatShares ?? q.totalShares;
+  const float = floatEarly;
   const setup: SetupType =
     pullback !== null && pullback > TUNING.dip.broken
       ? "FADE"
       : float !== null && float < 2e7 && (q.rvol ?? 0) > 3 && q.changePct > 15
         ? "SQUEEZE"
-        : c > 20 && (q.premarketChangePct ?? 0) > 3
-          ? "NEWS_POP"
-          : c > 8
-            ? "DIP_BUY"
-            : "GAP_AND_GO";
+        : mode === "pullback" && today <= 0
+          ? "DIP_BUY"
+          : today > 20 && (q.premarketChangePct ?? 0) > 3
+            ? "NEWS_POP"
+            : today > 8
+              ? "DIP_BUY"
+              : "GAP_AND_GO";
 
   // Risk is deliberately separate from opportunity: a trade can be a great
   // setup and still be a 5/5 on the "could gap against me" scale.

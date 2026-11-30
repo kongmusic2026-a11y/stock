@@ -6,7 +6,7 @@ export interface Preset {
   hint: string;
   options: ScanOptions;
   /** rank on today's pre-market gap instead of the last session's move */
-  scoreMode?: "session" | "premarket";
+  scoreMode?: "session" | "premarket" | "pullback";
 }
 
 export const PRESETS: Preset[] = [
@@ -33,6 +33,33 @@ export const PRESETS: Preset[] = [
       minVolume: 1_000_000,
       minPrice: 2,
       sortBy: "change",
+      limit: 120,
+    },
+  },
+  {
+    id: "strong5d",
+    label: "5日強勢",
+    hint: "一週升 12% 以上、成交活躍 — 多日趨勢確立，回調才有得接",
+    options: {
+      minPerfWeek: 12,
+      minVolume: 1_000_000,
+      minPrice: 3,
+      sortBy: "Perf.W",
+      limit: 120,
+    },
+  },
+  {
+    id: "dip5d",
+    label: "強勢回調",
+    hint: "一週強勢但今日回落 — 你嘅核心策略：上升趨勢中的洗盤，而不是破位",
+    scoreMode: "pullback",
+    options: {
+      minPerfWeek: 6,
+      maxPerfWeek: 120,
+      maxChangePct: 1,
+      minVolume: 700_000,
+      minPrice: 3,
+      sortBy: "Perf.W",
       limit: 120,
     },
   },
