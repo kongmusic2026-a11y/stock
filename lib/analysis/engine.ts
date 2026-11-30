@@ -441,6 +441,9 @@ export function buildLevels(q: Quote, m: Metrics): Level[] {
   const out: Level[] = [];
   const push = (label: string, v: number | null, kind: Level["kind"]) => {
     if (v === null || !Number.isFinite(v) || v <= 0) return;
+    // Skip levels so far from spot that they cannot guide an intraday stop —
+    // usually a split artefact or a multi-year high.
+    if (v > price * 6 || v < price * 0.35) return;
     out.push({ label, price: round(v, 4), kind, distancePct: round(((v - price) / price) * 100, 2) });
   };
 

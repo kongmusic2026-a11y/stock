@@ -67,8 +67,20 @@ function rowToQuote(s: string, d: (number | string | null)[]): Quote {
   const price = num(get("close")) ?? 0;
   const volume = num(get("volume")) ?? 0;
   const floatShares = num(get("float_shares_outstanding"));
-  const atr = num(get("ATR"));
   const change = num(get("change")) ?? 0;
+
+  /**
+   * Data hygiene. TradingView's screener sometimes returns historical stats
+   * that were never adjusted for a reverse split — a $5 stock showing a daily
+   * ATR of 160% of its own price and a 52-week high of $3,336. Those numbers
+   * would wreck the risk model and the level list, so implausible values are
+   * dropped rather than shown.
+   */
+  const atrRaw = num(get("ATR"));
+  const atr = atrRaw && price > 0 && atrRaw / price <= 1.2 ? atrRaw : null;
+
+  const wk52Raw = num(get("price_52_week_high"));
+  const week52High = wk52Raw && price > 0 && wk52Raw <= price * 20 ? wk52Raw : null;
 
   // Derive previous close so gap% can be computed from the snapshot alone.
   const prevClose = price > 0 && change !== -100 ? price / (1 + change / 100) : null;
@@ -99,7 +111,7 @@ function rowToQuote(s: string, d: (number | string | null)[]): Quote {
     beta: num(get("beta_1_year")),
     perfWeek: num(get("Perf.W")),
     perfMonth: num(get("Perf.1M")),
-    week52High: num(get("price_52_week_high")),
+    week52High,
     rsi: num(get("RSI")),
     vwap: num(get("VWAP")),
     earningsDate: num(get("earnings_release_next_date")),
