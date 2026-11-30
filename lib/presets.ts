@@ -1,0 +1,77 @@
+import type { ScanOptions } from "@/lib/market/tradingview";
+
+export interface Preset {
+  id: string;
+  label: string;
+  hint: string;
+  options: ScanOptions;
+}
+
+export const PRESETS: Preset[] = [
+  {
+    id: "dip",
+    label: "回調機會",
+    hint: "升幅 3%+、成交活躍、有回調空間 — 你嘅主要狩獵場",
+    options: {
+      minChangePct: 3,
+      minVolume: 1_000_000,
+      minPrice: 2,
+      sortBy: "change",
+      limit: 120,
+    },
+  },
+  {
+    id: "gainers",
+    label: "升幅榜",
+    hint: "當日升幅最大，包含爆炒細價股",
+    options: {
+      minChangePct: 8,
+      minVolume: 500_000,
+      minPrice: 1,
+      sortBy: "change",
+      limit: 120,
+    },
+  },
+  {
+    id: "rvol",
+    label: "量能暴增",
+    hint: "相對成交量 3 倍以上 — 有大資金或消息",
+    options: {
+      minChangePct: 3,
+      minVolume: 1_000_000,
+      minPrice: 2,
+      minRvol: 3,
+      sortBy: "change",
+      limit: 120,
+    },
+  },
+  {
+    id: "squeeze",
+    label: "低流通量擠壓",
+    hint: "流通股 < 2000 萬 + 大升 — 波幅最大、風險最高",
+    options: {
+      minChangePct: 10,
+      minVolume: 1_000_000,
+      minPrice: 1,
+      maxFloat: 20_000_000,
+      sortBy: "change",
+      limit: 120,
+    },
+  },
+  {
+    id: "volume",
+    label: "成交額榜",
+    hint: "按成交量排序的活躍股，適合大注",
+    options: {
+      minChangePct: 2,
+      minVolume: 5_000_000,
+      minPrice: 5,
+      sortBy: "volume",
+      limit: 120,
+    },
+  },
+];
+
+export function getPreset(id: string | null | undefined): Preset {
+  return PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+}

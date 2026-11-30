@@ -1,0 +1,224 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { ScanRow } from "@/lib/scan";
+import { ScoreBar, VerdictBadge, Delta } from "@/components/ui";
+import { SETUP_LABEL, compact, money, num } from "@/lib/format";
+
+type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float";
+
+function RiskPips({ risk }: { risk: number }) {
+  const color = risk >= 4 ? "#ff4d5e" : risk === 3 ? "#f5a524" : "#1fd67f";
+  return (
+    <div className="flex items-center gap-1" title={`風險 ${risk}/5`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span
+          key={i}
+          className="h-1 w-2.5 rounded-sm"
+          style={{ background: i <= risk ? color : "#1c2431" }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function ScanTable({ rows }: { rows: ScanRow[] }) {
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
+    key: "score",
+    dir: "desc",
+  });
+  const [q, setQ] = useState("");
+  const [onlyBuy, setOnlyBuy] = useState(false);
+
+  const view = useMemo(() => {
+    const filtered = rows.filter((r) => {
+      const text = `${r.symbol} ${r.name}`.toLowerCase();
+      if (q && !text.includes(q.toLowerCase())) return false;
+      if (onlyBuy && r.quick.verdict !== "STRONG_BUY" && r.quick.verdict !== "BUY") return false;
+      return true;
+    });
+    const get = (r: ScanRow): number => {
+      switch (sort.key) {
+        case "score":
+          return r.quick.score;
+        case "changePct":
+          return r.changePct;
+        case "rvol":
+          return r.rvol ?? 0;
+        case "volume":
+          return r.volume;
+        case "pullback":
+          // ascending-friendly: smaller pullback first reads better
+          return r.pullbackPct ?? 999;
+        case "risk":
+          return r.quick.risk;
+        case "float":
+          return r.floatShares ?? r.totalShares ?? Number.MAX_SAFE_INTEGER;
+      }
+    };
+    return [...filtered].sort((a, b) => (sort.dir === "asc" ? get(a) - get(b) : get(b) - get(a)));
+  }, [rows, q, onlyBuy, sort]);
+
+  const head = (key: SortKey, label: string, align = "right") => {
+    const active = sort.key === key;
+    return (
+      <button
+        onClick={() => setSort({ key, dir: active && sort.dir === "desc" ? "asc" : "desc" })}
+        className={`group inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium uppercase tracking-wide transition-colors ${
+          align === "right" ? "justify-end" : "justify-start"
+        } ${active ? "text-[var(--color-text)]" : "text-[var(--color-dim2)] hover:text-[var(--color-dim)]"}`}
+      >
+        {label}
+        <span className={`text-[9px] ${active ? "opacity-100" : "opacity-0 group-hover:opacity-50"}`}>
+          {active && sort.dir === "asc" ? "▲" : "▼"}
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] px-3.5 py-2.5">
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="搜尋代號或公司名…"
+          className="w-44 rounded-md border border-[var(--color-line)] bg-[var(--color-panel2)] px-2.5 py-1.5 text-[12px] text-[var(--color-text)] outline-none placeholder:text-[var(--color-dim2)] focus:border-[var(--color-line2)]"
+        />
+        <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--color-dim)]">
+          <input
+            type="checkbox"
+            checked={onlyBuy}
+            onChange={(e) => setOnlyBuy(e.target.checked)}
+            className="h-3.5 w-3.5 accent-[#1fd67f]"
+          />
+          只看可買入
+        </label>
+        <span className="ml-auto text-[11.5px] text-[var(--color-dim2)]">
+          {view.length} / {rows.length} 隻
+        </span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-[12.5px]">
+          <thead>
+            <tr className="border-b border-[var(--color-line)] bg-[#0a0e14]">
+              <th className="px-3.5 py-2 text-left">{head("score", "評分", "left")}</th>
+              <th className="px-2 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)]">
+                股票
+              </th>
+              <th className="px-2 py-2 text-right">{head("changePct", "升幅")}</th>
+              <th className="px-2 py-2 text-right">{head("pullback", "距高點")}</th>
+              <th className="px-2 py-2 text-right">{head("rvol", "RVOL")}</th>
+              <th className="hidden px-2 py-2 text-right sm:table-cell">{head("volume", "成交量")}</th>
+              <th className="hidden px-2 py-2 text-right md:table-cell">{head("float", "流通股")}</th>
+              <th className="hidden px-2 py-2 text-right lg:table-cell">ATR%</th>
+              <th className="hidden px-2 py-2 text-right md:table-cell">盤前</th>
+              <th className="px-2 py-2 text-left">{head("risk", "風險", "left")}</th>
+              <th className="px-3.5 py-2 text-right text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)]">
+                結論
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.map((r) => (
+              <tr
+                key={r.symbol}
+                className="group border-b border-[var(--color-line)]/60 transition-colors last:border-0 hover:bg-[#10161f]"
+              >
+                <td className="px-3.5 py-2.5">
+                  <ScoreBar score={r.quick.score} />
+                </td>
+                <td className="px-2 py-2.5">
+                  <a href={`/stock/${r.symbol}`} className="block min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="num font-semibold text-[var(--color-text)] group-hover:text-[#4cc2ff]">
+                        {r.symbol}
+                      </span>
+                      <span className="rounded bg-[#161d28] px-1 py-0.5 text-[9px] uppercase text-[var(--color-dim2)]">
+                        {r.exchange === "AMEX" ? "NYSE A" : r.exchange}
+                      </span>
+                    </div>
+                    <div className="max-w-[220px] truncate text-[11px] text-[var(--color-dim2)]">
+                      {r.name}
+                    </div>
+                  </a>
+                </td>
+                <td className="px-2 py-2.5 text-right">
+                  <div className="num font-semibold">{money(r.price)}</div>
+                  <Delta value={r.changePct} />
+                </td>
+                <td className="px-2 py-2.5 text-right">
+                  <span
+                    className={`num ${
+                      r.pullbackPct === null
+                        ? "text-[var(--color-dim2)]"
+                        : r.pullbackPct > 8
+                          ? "text-[var(--color-down)]"
+                          : r.pullbackPct > 2
+                            ? "text-[var(--color-warn)]"
+                            : "text-[var(--color-dim)]"
+                    }`}
+                  >
+                    {r.pullbackPct === null ? "—" : `-${r.pullbackPct.toFixed(1)}%`}
+                  </span>
+                </td>
+                <td className="px-2 py-2.5 text-right">
+                  <span
+                    className={`num font-medium ${
+                      (r.rvol ?? 0) >= 3
+                        ? "text-[#1fd67f]"
+                        : (r.rvol ?? 0) >= 1.5
+                          ? "text-[var(--color-text)]"
+                          : "text-[var(--color-dim2)]"
+                    }`}
+                  >
+                    {r.rvol ? `${r.rvol.toFixed(1)}×` : "—"}
+                  </span>
+                </td>
+                <td className="hidden px-2 py-2.5 text-right sm:table-cell">
+                  <span className="num text-[var(--color-dim)]">{compact(r.volume)}</span>
+                </td>
+                <td className="hidden px-2 py-2.5 text-right md:table-cell">
+                  <span className="num text-[var(--color-dim)]">
+                    {compact(r.floatShares ?? r.totalShares)}
+                  </span>
+                </td>
+                <td className="hidden px-2 py-2.5 text-right lg:table-cell">
+                  <span
+                    className={`num ${
+                      (r.atrPct ?? 0) > 15 ? "text-[var(--color-down)]" : "text-[var(--color-dim)]"
+                    }`}
+                  >
+                    {r.atrPct ? `${num(r.atrPct, 1)}%` : "—"}
+                  </span>
+                </td>
+                <td className="hidden px-2 py-2.5 text-right md:table-cell">
+                  <Delta value={r.premarketChangePct} dp={1} />
+                </td>
+                <td className="px-2 py-2.5">
+                  <RiskPips risk={r.quick.risk} />
+                </td>
+                <td className="px-3.5 py-2.5 text-right">
+                  <div className="flex flex-col items-end gap-1">
+                    <VerdictBadge verdict={r.quick.verdict} />
+                    <span className="text-[10px] text-[var(--color-dim2)]">
+                      {SETUP_LABEL[r.quick.setup] ?? r.quick.setup}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {view.length === 0 && (
+              <tr>
+                <td colSpan={11} className="px-4 py-12 text-center text-[13px] text-[var(--color-dim2)]">
+                  這個條件下沒有符合的股票 — 試下切換上面的策略分頁。
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

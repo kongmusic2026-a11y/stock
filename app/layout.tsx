@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import MarketStatusPill from "@/components/MarketStatusPill";
+import NavLinks from "@/components/NavLinks";
+import SymbolSearch from "@/components/SymbolSearch";
+
+export const metadata: Metadata = {
+  title: "DIP RADAR · 美股強勢股回調雷達",
+  description:
+    "掃描美股當日升幅榜，用多因子模型評分回調是否值得買入，給出明確入場價、止損與目標價。",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="zh-Hant">
+      <body className="min-h-screen antialiased">
+        <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[#07090d]/85 backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-4 px-4">
+            <a href="/" className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-[#1fd67f] to-[#0f8a52] text-[13px] font-black text-black">
+                ▲
+              </span>
+              <span className="text-[15px] font-bold tracking-tight">
+                DIP<span className="text-[var(--color-up)]">RADAR</span>
+              </span>
+            </a>
+            <NavLinks />
+            <div className="ml-auto flex items-center gap-2.5">
+              <div className="hidden sm:block">
+                <SymbolSearch />
+              </div>
+              <MarketStatusPill />
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-[1600px] px-4 pb-24 pt-5">{children}</main>
+        <footer className="mx-auto max-w-[1600px] px-4 pb-10 text-[11px] leading-relaxed text-[var(--color-dim2)]">
+          資料來源：TradingView 篩選器、Yahoo Finance 行情。本系統為交易輔助與復盤工具，
+          所有評分、入場價與止損位皆為量化模型輸出，不構成投資建議。日內交易風險極高，
+          請自行控制倉位並嚴守止損。
+          <span className="mx-1.5 opacity-40">·</span>
+          <a href="/setup" className="underline-offset-2 hover:text-[var(--color-dim)] hover:underline">
+            安裝設定
+          </a>
+        </footer>
+      </body>
+    </html>
+  );
+}
