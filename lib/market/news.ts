@@ -25,32 +25,80 @@ function tag(block: string, name: string): string | null {
   return m ? decode(m[1]) : null;
 }
 
-export async function getNews(symbol: string, limit = 8): Promise<NewsItem[]> {
+/** Option-chain pages, holdings filings and "stocks to watch" listicles — not catalysts. */
+const NOISE =
+  /interactive stock chart|stock price,\s*news,\s*quote|shares (in|of) .* (bought|sold) by|stock (sold|bought) by|keep an eye on|best .* stocks to|^\S+\d{6}[cp]\d+|\boption(s)? chain\b|\bmarketbeat\b/i;
+
+function parseRss(xml: string, source: string, limit: number): NewsItem[] {
+  const items: NewsItem[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const block = m[1];
+    const title = tag(block, "title");
+    const link = tag(block, "link");
+    if (!title || !link) continue;
+    if (NOISE.test(title)) continue;
+    const pub = tag(block, "pubDate");
+    const parsed = pub ? Date.parse(pub) : NaN;
+    items.push({
+      title,
+      url: link,
+      publishedAt: Number.isFinite(parsed) ? Math.floor(parsed / 1000) : null,
+      source,
+    });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+/** Google News RSS — free, no key, and the only source that surfaces fresh
+ *  "why is this moving" headlines from many outlets at once. */
+async function getGoogleNews(symbol: string, limit: number, name?: string): Promise<NewsItem[]> {
+  // The company name finds real articles; the bare ticker mostly finds noise.
+  const term = name ? name.split(/[\s,]+/).slice(0, 3).join(" ") : symbol;
+  const q = encodeURIComponent(`"${term}" stock when:2d`);
+  const url = `https://news.google.com/rss/search?q=${q}&hl=en-US&gl=US&ceid=US:en`;
+  try {
+    const xml = await fetchText(url, { timeoutMs: 9_000 });
+    return parseRss(xml, "Google News", limit);
+  } catch {
+    return [];
+  }
+}
+
+async function getYahooNews(symbol: string, limit: number): Promise<NewsItem[]> {
+  const url = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(symbol)}&region=US&lang=en-US`;
+  try {
+    const xml = await fetchText(url, { timeoutMs: 8_000 });
+    return parseRss(xml, "Yahoo Finance", limit);
+  } catch {
+    return [];
+  }
+}
+
+/** Merged, de-duplicated, newest first. */
+export async function getNews(
+  symbol: string,
+  limit = 8,
+  name?: string,
+): Promise<NewsItem[]> {
   const sym = symbol.toUpperCase();
-  return cache.wrap(`news:${sym}`, async () => {
-    const url = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(sym)}&region=US&lang=en-US`;
-    try {
-      const xml = await fetchText(url, { timeoutMs: 9_000 });
-      const items: NewsItem[] = [];
-      for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-        const block = m[1];
-        const title = tag(block, "title");
-        const link = tag(block, "link");
-        if (!title || !link) continue;
-        const pub = tag(block, "pubDate");
-        const parsed = pub ? Date.parse(pub) : NaN;
-        items.push({
-          title,
-          url: link,
-          publishedAt: Number.isFinite(parsed) ? Math.floor(parsed / 1000) : null,
-          source: tag(block, "source") ?? tag(block, "feedburner:origLink") ?? "Yahoo Finance",
-        });
-        if (items.length >= limit) break;
-      }
-      return items;
-    } catch {
-      return [];
+  return cache.wrap(`news3:${sym}`, async () => {
+    const [google, yahoo] = await Promise.all([
+      getGoogleNews(sym, limit, name),
+      getYahooNews(sym, limit),
+    ]);
+    const seen = new Set<string>();
+    const merged: NewsItem[] = [];
+    for (const item of [...google, ...yahoo].sort(
+      (a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0),
+    )) {
+      const key = item.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+      if (merged.length >= limit) break;
     }
+    return merged;
   });
 }
 

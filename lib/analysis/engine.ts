@@ -761,7 +761,7 @@ export async function analyzeSymbol(
     closes: [],
   };
 
-  const news = opts.news === false ? [] : await getNews(sym, 8);
+  const news = opts.news === false ? [] : await getNews(sym, 8, quoteRaw.name);
   const sig = analyzeNews(news);
   const metrics = buildMetrics(quote, bars, daily, clock);
   const levels = buildLevels(quote, metrics);

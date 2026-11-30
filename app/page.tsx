@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { runScan } from "@/lib/scan";
 import ScanTable from "@/components/ScanTable";
+import SessionBar from "@/components/SessionBar";
+import AutoRefresh from "@/components/AutoRefresh";
 import { Delta } from "@/components/ui";
 import { formatEt } from "@/lib/market/clock";
 import { sectorLabel } from "@/lib/format";
@@ -133,11 +135,17 @@ export default async function HomePage({
               {data.rows.filter((r) => (r.rvol ?? 0) >= 3).length}
             </span>
           </span>
-          <span className="ml-auto text-[11px] text-[var(--color-dim2)]">
-            資料：TradingView 篩選器 · {new Date().toLocaleTimeString("zh-HK", { hour12: false })}
+          <span className="ml-auto flex items-center gap-3 text-[11px] text-[var(--color-dim2)]">
+            <AutoRefresh enabled={data.clock.status === "open"} intervalMs={60000} />
+            <span>
+              資料：TradingView 篩選器 ·{" "}
+              {new Date().toLocaleTimeString("zh-HK", { hour12: false })}
+            </span>
           </span>
         </div>
       </section>
+
+      <SessionBar />
 
       <div className="flex flex-wrap items-center gap-3">
         <PresetTabs presets={data.presets} active={data.preset.id} />

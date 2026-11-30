@@ -35,6 +35,10 @@
 | **盤前優先** | 美股盤前時段自動切換到「盤前異動」並改用跳空幅度評分，因為盤前睇昨日升幅冇意義 |
 | **雙源 K 線** | TradingView WebSocket 為主（200ms）、Yahoo 為副；兩者皆失效才降級為報價快照 |
 | **漸進式覆核** | 列表先用快照分數即時顯示（0.7 秒），再由瀏覽器逐隻為前 6 名拉 5 分鐘 K 線覆核，通過的顯示 ✓ |
+| **交易時段優勢** | 按美東時段分段（開盤亂流／黃金窗口／午盤拉鋸／尾盤趨勢），並換算成香港時間 —— HK 22:45–00:00 係黃金窗口 |
+| **即時新聞** | Google News RSS + Yahoo RSS 合併去重，自動過濾期權鏈與持股申報噪音，用來解釋「為什麼今天在漲」 |
+| **AI 解讀** | DeepInfra 上的 DeepSeek，把量化快照＋新聞標題變成 3–4 句人話判斷（可選，需 API key） |
+| **自動更新** | 開市中每 60 秒刷新掃描、每 30 秒刷新個股 |
 | **多因子評分** | 六大維度 0–100 分，逐項列出得分理由與具體數字，唔係黑盒 |
 | **風險燈號** | 獨立於評分的 1–5 風險等級（細價股、低流通、熔斷、稀釋風險） |
 | **交易計劃** | 入場區間、止蝕、目標 1／2、股數、名義金額、單筆風險金額、R:R 品質 |
@@ -219,6 +223,8 @@ find node_modules -name "*.node" -type f -exec codesign --force --sign - {} \;
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ | `https://xxxx.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | `sb_publishable_...` |
 | `SUPABASE_SERVICE_ROLE_KEY` | 選填 | 開啟快照功能 |
+| `DEEPINFRA_API_KEY` | 選填 | 開啟 AI 解讀（deepinfra.com 免費額度） |
+| `DEEPINFRA_MODEL` | 選填 | 預設 `deepseek-ai/DeepSeek-V4.1-Flash` |
 | `NEXT_PUBLIC_ACCOUNT_SIZE` | 選填 | 預設 10000 |
 | `NEXT_PUBLIC_RISK_PCT` | 選填 | 預設 0.75 |
 

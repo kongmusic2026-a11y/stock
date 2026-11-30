@@ -9,6 +9,9 @@ import CandleChart from "@/components/CandleChart";
 import TradePlanCard from "@/components/TradePlanCard";
 import RiskPanel from "@/components/RiskPanel";
 import StockActions from "@/components/StockActions";
+import SessionBar from "@/components/SessionBar";
+import AiInsightCard from "@/components/AiInsightCard";
+import AutoRefresh from "@/components/AutoRefresh";
 import { FactorRow, Stat, VerdictBadge, scoreColor } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num, pct, sectorLabel } from "@/lib/format";
 
@@ -197,7 +200,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             stop={a.plan?.stop ?? null}
             webullUrl={webullUrl}
           />
-          <span className="text-[10.5px] text-[var(--color-dim2)]">
+          <span className="flex items-center gap-2 text-[10.5px] text-[var(--color-dim2)]">
+            <AutoRefresh enabled={a.meta.marketStatus === "open"} intervalMs={30000} />
             {a.meta.hasIntraday
               ? `${a.meta.intradaySource === "tradingview" ? "TV" : "Yahoo"} 5分鐘 K 線 ${a.meta.intradayBars} 根 · `
               : "⚠ 無 5 分鐘 K 線 · "}
@@ -214,6 +218,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           但「回調質量」一項會偏保守 — 落單前請自行在 Webull 圖表確認。
         </div>
       )}
+
+      <SessionBar compact />
 
       {/* ── main grid ──────────────────────────────────────────── */}
       <div className="grid gap-4 xl:grid-cols-3">
@@ -263,6 +269,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               ))}
             </div>
           </section>
+
+          <AiInsightCard symbol={a.symbol} />
 
           <section className="card px-5 py-4">
             <div className="flex items-baseline justify-between">
