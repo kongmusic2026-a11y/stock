@@ -178,4 +178,25 @@ drop trigger if exists profiles_touch on public.profiles;
 create trigger profiles_touch
   before update on public.profiles
   for each row execute function public.touch_updated_at();
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- GRANTs
+--
+-- RLS decides WHICH ROWS a role may see; GRANT decides whether the role may
+-- touch the table at all. Tables created from the SQL editor do not inherit
+-- the API roles' grants, so both are required. Without this every request
+-- fails with 42501 "permission denied for table ...".
+-- ═══════════════════════════════════════════════════════════════════════════
+
+grant usage on schema public to anon, authenticated;
+
+grant select, insert, update, delete on public.watchlist to authenticated;
+grant select, insert, update, delete on public.trades to authenticated;
+grant select, insert, update on public.profiles to authenticated;
+
+-- Shared research archive: readable by everyone, writable only by the server.
+grant select on public.analysis_snapshots to anon, authenticated;
+grant all on public.analysis_snapshots to service_role;
+
+grant usage, select on all sequences in schema public to authenticated, service_role;
 `;
