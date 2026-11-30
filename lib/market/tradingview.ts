@@ -134,6 +134,8 @@ export interface ScanOptions {
   /** 1-week performance filter (5 trading days) */
   minPerfWeek?: number;
   maxPerfWeek?: number;
+  /** daily volatility %, keeps dead large caps out of a day-trading screen */
+  minVolatility?: number;
   sortBy?: "change" | "volume" | "average_volume_10d_calc" | "premarket_change" | "Perf.W";
   limit?: number;
 }
@@ -161,6 +163,7 @@ export async function scanMarket(opts: ScanOptions = {}): Promise<Quote[]> {
     opts.minPremarketVolume,
     opts.minPerfWeek,
     opts.maxPerfWeek,
+    opts.minVolatility,
     maxChangePct,
     minVolume,
     minPrice,
@@ -190,6 +193,9 @@ export async function scanMarket(opts: ScanOptions = {}): Promise<Quote[]> {
     }
     if (opts.maxPerfWeek !== undefined) {
       filter.push({ left: "Perf.W", operation: "less", right: opts.maxPerfWeek });
+    }
+    if (opts.minVolatility !== undefined) {
+      filter.push({ left: "Volatility.D", operation: "greater", right: opts.minVolatility });
     }
     if (maxChangePct !== undefined) {
       filter.push({ left: "change", operation: "less", right: maxChangePct });

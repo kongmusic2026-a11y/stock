@@ -118,7 +118,7 @@ export default function ScanTable({
       }
     };
     return [...filtered].sort((a, b) => (sort.dir === "asc" ? get(a) - get(b) : get(b) - get(a)));
-  }, [rows, q, onlyBuy, sort, mode, verified]);
+  }, [rows, q, onlyBuy, sort, mode]);
 
   const head = (key: SortKey, label: string, align = "right") => {
     const active = sort.key === key;
