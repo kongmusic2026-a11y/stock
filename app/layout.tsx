@@ -40,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main className="mx-auto max-w-[1600px] px-4 pb-24 pt-5">{children}</main>
         <footer className="mx-auto max-w-[1600px] px-4 pb-10 text-[11px] leading-relaxed text-[var(--color-dim2)]">
-          資料來源：TradingView 篩選器、Yahoo Finance 行情。本系統為交易輔助與復盤工具，
+          資料來源：TradingView（篩選器 + 5 分鐘 K 線）、Yahoo Finance（後備行情與新聞）。本系統為交易輔助與復盤工具，
           所有評分、入場價與止損位皆為量化模型輸出，不構成投資建議。日內交易風險極高，
           請自行控制倉位並嚴守止損。
           <span className="mx-1.5 opacity-40">·</span>
