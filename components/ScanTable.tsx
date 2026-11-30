@@ -36,6 +36,9 @@ export default function ScanTable({
   const [q, setQ] = useState("");
   const [onlyBuy, setOnlyBuy] = useState(false);
 
+  const primaryChange = (r: ScanRow) =>
+    mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct;
+
   const view = useMemo(() => {
     const filtered = rows.filter((r) => {
       const text = `${r.symbol} ${r.name}`.toLowerCase();
@@ -48,13 +51,12 @@ export default function ScanTable({
         case "score":
           return r.quick.score;
         case "changePct":
-          return r.changePct;
+          return mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct;
         case "rvol":
           return r.rvol ?? 0;
         case "volume":
           return r.volume;
         case "pullback":
-          // ascending-friendly: smaller pullback first reads better
           return r.pullbackPct ?? 999;
         case "risk":
           return r.quick.risk;
@@ -63,7 +65,7 @@ export default function ScanTable({
       }
     };
     return [...filtered].sort((a, b) => (sort.dir === "asc" ? get(a) - get(b) : get(b) - get(a)));
-  }, [rows, q, onlyBuy, sort]);
+  }, [rows, q, onlyBuy, sort, mode]);
 
   const head = (key: SortKey, label: string, align = "right") => {
     const active = sort.key === key;
@@ -89,7 +91,7 @@ export default function ScanTable({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="搜尋代號或公司名…"
-          className="w-44 rounded-md border border-[var(--color-line)] bg-[var(--color-panel2)] px-2.5 py-1.5 text-[12px] text-[var(--color-text)] outline-none placeholder:text-[var(--color-dim2)] focus:border-[var(--color-line2)]"
+          className="w-40 rounded-md border border-[var(--color-line)] bg-[var(--color-panel2)] px-2.5 py-1.5 text-[12px] text-[var(--color-text)] outline-none placeholder:text-[var(--color-dim2)] focus:border-[var(--color-line2)] sm:w-44"
         />
         <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--color-dim)]">
           <input
@@ -105,7 +107,54 @@ export default function ScanTable({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* ── mobile cards ─────────────────────────────────────── */}
+      <div className="divide-y divide-[var(--color-line)] md:hidden">
+        {view.map((r) => (
+          <a key={r.symbol} href={`/stock/${r.symbol}`} className="block px-3.5 py-3 active:bg-[#10161f]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <ScoreBar score={r.quick.score} width={38} />
+                <span className="num text-[14px] font-semibold">{r.symbol}</span>
+                <span className="rounded bg-[#161d28] px-1 py-0.5 text-[9px] uppercase text-[var(--color-dim2)]">
+                  {r.exchange === "AMEX" ? "NYSE A" : r.exchange}
+                </span>
+              </div>
+              <VerdictBadge verdict={r.quick.verdict} />
+            </div>
+
+            <div className="mt-0.5 truncate pl-[46px] text-[11px] text-[var(--color-dim2)]">{r.name}</div>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[46px] text-[12px]">
+              <span className="num font-medium">{money(r.price)}</span>
+              <Delta value={primaryChange(r)} />
+              <span className="num text-[var(--color-dim)]">
+                RVOL {r.rvol ? `${r.rvol.toFixed(1)}×` : "—"}
+              </span>
+              <span
+                className={`num ${
+                  (r.pullbackPct ?? 0) > 8 ? "text-[var(--color-down)]" : "text-[var(--color-dim)]"
+                }`}
+              >
+                距高點 {r.pullbackPct === null ? "—" : `-${r.pullbackPct.toFixed(1)}%`}
+              </span>
+              <RiskPips risk={r.quick.risk} />
+            </div>
+
+            <div className="mt-1 pl-[46px] text-[10.5px] text-[var(--color-dim2)]">
+              {SETUP_LABEL[r.quick.setup] ?? r.quick.setup}
+              {r.quick.tags.length ? ` · ${r.quick.tags.slice(0, 2).join(" · ")}` : ""}
+            </div>
+          </a>
+        ))}
+        {view.length === 0 && (
+          <div className="px-4 py-12 text-center text-[13px] text-[var(--color-dim2)]">
+            這個條件下沒有符合的股票。
+          </div>
+        )}
+      </div>
+
+      {/* ── desktop table ────────────────────────────────────── */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-[12.5px]">
           <thead>
             <tr className="border-b border-[var(--color-line)] bg-[#0a0e14]">
@@ -119,9 +168,9 @@ export default function ScanTable({
               <th className="px-2 py-2 text-right">{head("pullback", "距高點")}</th>
               <th className="px-2 py-2 text-right">{head("rvol", "RVOL")}</th>
               <th className="hidden px-2 py-2 text-right sm:table-cell">{head("volume", "成交量")}</th>
-              <th className="hidden px-2 py-2 text-right md:table-cell">{head("float", "流通股")}</th>
+              <th className="hidden px-2 py-2 text-right lg:table-cell">{head("float", "流通股")}</th>
               <th className="hidden px-2 py-2 text-right lg:table-cell">ATR%</th>
-              <th className="hidden px-2 py-2 text-right md:table-cell">盤前</th>
+              <th className="hidden px-2 py-2 text-right xl:table-cell">盤前</th>
               <th className="px-2 py-2 text-left">{head("risk", "風險", "left")}</th>
               <th className="px-3.5 py-2 text-right text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)]">
                 結論
@@ -196,7 +245,7 @@ export default function ScanTable({
                 <td className="hidden px-2 py-2.5 text-right sm:table-cell">
                   <span className="num text-[var(--color-dim)]">{compact(r.volume)}</span>
                 </td>
-                <td className="hidden px-2 py-2.5 text-right md:table-cell">
+                <td className="hidden px-2 py-2.5 text-right lg:table-cell">
                   <span className="num text-[var(--color-dim)]">
                     {compact(r.floatShares ?? r.totalShares)}
                   </span>
@@ -204,13 +253,13 @@ export default function ScanTable({
                 <td className="hidden px-2 py-2.5 text-right lg:table-cell">
                   <span
                     className={`num ${
-                      (r.atrPct ?? 0) > 15 ? "text-[var(--color-down)]" : "text-[var(--color-dim)]"
+                      (r.atrPct ?? 0) > 10 ? "text-[var(--color-down)]" : "text-[var(--color-dim)]"
                     }`}
                   >
                     {r.atrPct ? `${num(r.atrPct, 1)}%` : "—"}
                   </span>
                 </td>
-                <td className="hidden px-2 py-2.5 text-right md:table-cell">
+                <td className="hidden px-2 py-2.5 text-right xl:table-cell">
                   <Delta value={r.premarketChangePct} dp={1} />
                 </td>
                 <td className="px-2 py-2.5">

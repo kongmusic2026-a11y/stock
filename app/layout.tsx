@@ -15,22 +15,27 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="zh-Hant">
       <body className="min-h-screen antialiased">
         <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[#07090d]/85 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-4 px-4">
-            <a href="/" className="flex items-center gap-2.5">
+          <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-3 sm:px-4">
+            <a href="/" className="flex shrink-0 items-center gap-2.5">
               <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-[#1fd67f] to-[#0f8a52] text-[13px] font-black text-black">
                 ▲
               </span>
-              <span className="text-[15px] font-bold tracking-tight">
+              <span className="whitespace-nowrap text-[15px] font-bold tracking-tight">
                 DIP<span className="text-[var(--color-up)]">RADAR</span>
               </span>
             </a>
-            <NavLinks />
-            <div className="ml-auto flex items-center gap-2.5">
+            <div className="hidden md:block">
+              <NavLinks />
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               <div className="hidden sm:block">
                 <SymbolSearch />
               </div>
               <MarketStatusPill />
             </div>
+          </div>
+          <div className="border-t border-[var(--color-line)] md:hidden">
+            <NavLinks variant="strip" />
           </div>
         </header>
         <main className="mx-auto max-w-[1600px] px-4 pb-24 pt-5">{children}</main>

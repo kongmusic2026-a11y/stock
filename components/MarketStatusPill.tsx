@@ -50,7 +50,9 @@ export default function MarketStatusPill() {
         {clock ? clock.label : "連線中"}
       </span>
       {clock?.sessionDate ? (
-        <span className="num text-[10.5px] text-[var(--color-dim2)]">{clock.sessionDate}</span>
+        <span className="num hidden text-[10.5px] text-[var(--color-dim2)] sm:inline">
+          {clock.sessionDate}
+        </span>
       ) : null}
     </div>
   );
