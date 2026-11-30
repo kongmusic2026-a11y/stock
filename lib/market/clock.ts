@@ -51,7 +51,7 @@ export function formatEt(ts: number, withDate = false) {
 }
 
 /** UTC offset of exchange time for a given instant, in seconds (-18000 or -14400). */
-function etOffsetSeconds(ts: number): number {
+export function etOffsetSeconds(ts: number): number {
   const p = etParts(ts);
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) / 1000;
   return asUtc - Math.floor(ts / 60) * 60;

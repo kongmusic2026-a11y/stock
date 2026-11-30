@@ -11,13 +11,8 @@ import type {
   TradePlan,
   Verdict,
 } from "./types";
-import {
-  getBarsSafe,
-  getDailyStats,
-  regularSessionBars,
-  type BarsResult,
-  type DailyStats,
-} from "@/lib/market/yahoo";
+import { regularSessionBars, type BarsResult, type DailyStats } from "@/lib/market/yahoo";
+import { getIntradayCandles } from "@/lib/market/intraday";
 import { formatEt, getMarketClock, type MarketClock } from "@/lib/market/clock";
 import { getQuote, getMarketContext } from "@/lib/market/tradingview";
 import { analyzeNews, getNews, type NewsSignals } from "@/lib/market/news";
@@ -713,15 +708,35 @@ export async function analyzeSymbol(
 ): Promise<Analysis> {
   const sym = symbol.toUpperCase();
 
-  const [quoteRaw, bars, daily, clock] = await Promise.all([
-    getQuote(sym),
-    getBarsSafe(sym, "5m", "1d", true),
-    getDailyStats(sym),
-    getMarketClock(),
-  ]);
-
+  const [quoteRaw, clock] = await Promise.all([getQuote(sym), getMarketClock()]);
   if (!quoteRaw) throw new Error(`找不到 ${sym} 的報價（可能已下市或代號有誤）`);
+
+  const intraday = await getIntradayCandles(sym, quoteRaw.exchange);
+  const bars: BarsResult | null = intraday.candles.length
+    ? {
+        meta: {
+          symbol: sym,
+          previousClose: quoteRaw.prevClose ?? undefined,
+          gmtoffset: intraday.gmtoffset,
+        },
+        candles: intraday.candles,
+      }
+    : null;
+
   const quote = withDerivedRvol(quoteRaw, clock);
+  // Daily context comes from the screener snapshot now — one fewer upstream
+  // dependency, and it works even when the chart feed is down.
+  const daily: DailyStats = {
+    perf5d: null,
+    perf20d: quote.perfMonth,
+    from52wHighPct:
+      quote.week52High && quote.week52High > 0
+        ? ((quote.price - quote.week52High) / quote.week52High) * 100
+        : null,
+    avgVolume20d: quote.avgVolume10d,
+    trendUp: (quote.perfMonth ?? 0) > 0,
+    closes: [],
+  };
 
   const news = opts.news === false ? [] : await getNews(sym, 8);
   const sig = analyzeNews(news);
@@ -785,10 +800,16 @@ export async function analyzeSymbol(
   const { headline, thesis } = buildNarrative(verdict, setup, quote, metrics, plan);
 
   const sessionLabel = clock.regularStart ? formatEt(clock.regularStart) + " 開市" : "—";
+  const sourceLabel =
+    intraday.source === "tradingview"
+      ? "TradingView 5 分鐘 K 線"
+      : intraday.source === "yahoo"
+        ? "Yahoo Finance 5 分鐘 K 線（後備源）"
+        : "無 K 線（僅報價快照）";
   const dataNote =
-    `行情：TradingView 篩選器（延遲／即時視乎市況）+ Yahoo Finance 5 分鐘 K 線。` +
-    `最後交易日 ${clock.sessionDate}，最新報價時間 ${clock.lastTradeTime ? formatEt(clock.lastTradeTime) : "—"}。` +
-    `復盤用途，非投資建議。`;
+    `行情：TradingView 篩選器 + ${sourceLabel}。` +
+    `K 線交易日 ${intraday.sessionDate ?? clock.sessionDate}，交易時段 ${clock.label}。` +
+    `延遲／即時視乎市況，復盤用途，非投資建議。`;
 
   return {
     symbol: quote.symbol,
@@ -824,6 +845,8 @@ export async function analyzeSymbol(
       dataNote,
       intradayBars: metrics.barCount,
       hasIntraday: metrics.barCount > 0,
+      intradaySource: intraday.source,
+      sessionDate: intraday.sessionDate,
     },
   };
 }
@@ -927,8 +950,12 @@ export function quickScore(
   if (q.price < 2) risk += 1;
   if (float !== null && float < 2e7) risk += 1;
   if (float !== null && float < 5e6) risk += 1;
+  // A stock that already moved 18% is not "low risk" just because it is liquid.
+  if (q.changePct > 15) risk += 1;
   if (q.changePct > 40) risk += 1;
-  if ((q.atrPct ?? 0) > 15) risk += 1;
+  const atrDay = q.atrPct ?? 0;
+  if (atrDay > 5) risk += 1;
+  if (atrDay > 12) risk += 1;
   if ((q.avgVolume10d ?? 0) < 1e6) risk += 1;
   if (Math.abs(q.premarketChangePct ?? 0) > 20) risk += 1;
   risk = Math.round(clamp(risk, 1, 5));

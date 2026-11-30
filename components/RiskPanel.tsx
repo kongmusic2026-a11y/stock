@@ -8,8 +8,11 @@ function riskLevel(a: Analysis): { level: number; label: string; color: string }
   const fl = q.floatShares ?? q.totalShares;
   if (fl !== null && fl < 2e7) level += 1;
   if (fl !== null && fl < 5e6) level += 1;
+  if (q.changePct > 15) level += 1;
   if (q.changePct > 40) level += 1;
-  if ((a.metrics.atr5mPct ?? q.atrPct ?? 0) > 15) level += 1;
+  const atrDay = q.atrPct ?? 0;
+  if (atrDay > 5) level += 1;
+  if (atrDay > 12) level += 1;
   if ((q.avgVolume10d ?? 0) < 1e6) level += 1;
   if (Math.abs(q.premarketChangePct ?? 0) > 20) level += 1;
   level = Math.min(5, Math.max(1, level));
@@ -44,11 +47,14 @@ export default function RiskPanel({ analysis }: { analysis: Analysis }) {
       bad: q.avgVolume10d < 1e6,
     });
   }
+  if (q.atrPct !== null) {
+    facts.push({ k: "日 ATR", v: `${q.atrPct.toFixed(1)}%`, bad: q.atrPct > 8 });
+  }
   if (analysis.metrics.atr5mPct !== null) {
     facts.push({
       k: "5分鐘 ATR",
       v: `${analysis.metrics.atr5mPct.toFixed(1)}%`,
-      bad: analysis.metrics.atr5mPct > 15,
+      bad: analysis.metrics.atr5mPct > 5,
     });
   }
   if (analysis.metrics.dayRangePct !== null) {

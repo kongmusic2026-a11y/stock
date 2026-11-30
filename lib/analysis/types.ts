@@ -177,5 +177,7 @@ export interface Analysis {
     dataNote: string;
     intradayBars: number;
     hasIntraday: boolean;
+    intradaySource: "tradingview" | "yahoo" | "none";
+    sessionDate: string | null;
   };
 }

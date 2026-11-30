@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { analyzeSymbol } from "@/lib/analysis/engine";
 import { getMarketContext } from "@/lib/market/tradingview";
-import { getBarsSafe } from "@/lib/market/yahoo";
+import { getIntradayCandles } from "@/lib/market/intraday";
 import { formatEt } from "@/lib/market/clock";
 import { buildChartPayload } from "@/lib/analysis/chart";
 import CandleChart from "@/components/CandleChart";
@@ -72,10 +72,16 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     );
   }
 
-  const bars = await getBarsSafe(sym, "5m", "1d", true);
-  const chart = bars ? buildChartPayload(bars) : null;
   const a = analysis;
   const m = a.metrics;
+
+  const intraday = await getIntradayCandles(sym, a.exchange);
+  const chart = intraday.candles.length
+    ? buildChartPayload({
+        meta: { symbol: sym, gmtoffset: intraday.gmtoffset, previousClose: a.quote.prevClose ?? undefined },
+        candles: intraday.candles,
+      })
+    : null;
 
   const exchangeSlug =
     a.exchange === "NASDAQ" ? "nasdaq" : a.exchange === "NYSE" ? "nyse" : "amex";
@@ -193,7 +199,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           />
           <span className="text-[10.5px] text-[var(--color-dim2)]">
             {a.meta.hasIntraday
-              ? `5分鐘 K 線 ${a.meta.intradayBars} 根 · `
+              ? `${a.meta.intradaySource === "tradingview" ? "TV" : "Yahoo"} 5分鐘 K 線 ${a.meta.intradayBars} 根 · `
               : "⚠ 無 5 分鐘 K 線 · "}
             更新 {formatEt(a.meta.generatedAt, true)}
           </span>
