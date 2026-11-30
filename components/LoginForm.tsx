@@ -27,6 +27,9 @@ function humanizeAuthError(message: string, code?: string): string {
   if (m.includes("signups not allowed") || m.includes("signup_disabled")) {
     return "這個 Supabase 專案已停用註冊功能。到 Authentication → Sign In / Providers 開啟 Email 註冊。";
   }
+  if (m.includes("invalid login credentials") || m.includes("invalid_credentials")) {
+    return "帳號或密碼不正確。如果你未成功註冊過，請先按下面「未有帳號？註冊」。注意：註冊了但未確認 Email，登入都會出同一句 —— 最快是到 Supabase Dashboard → Authentication → Users 手動建立帳號並勾「Auto Confirm User」。";
+  }
   if (m.includes("email not confirmed")) {
     return "Email 未確認。去信箱（包括垃圾郵件）點確認連結，或到 Supabase → Authentication → Sign In / Providers → Email 關掉「Confirm email」。";
   }
