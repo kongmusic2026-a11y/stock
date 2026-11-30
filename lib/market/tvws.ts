@@ -23,6 +23,28 @@ const rnd = (n = 12) =>
 const cache = new TtlCache<Candle[]>(45_000);
 const failCache = new TtlCache<true>(30_000);
 
+/** Keep concurrent chart sessions polite — a scan fans out over ~10 symbols. */
+class Semaphore {
+  private active = 0;
+  private queue: (() => void)[] = [];
+  constructor(private limit: number) {}
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= this.limit) {
+      await new Promise<void>((resolve) => this.queue.push(resolve));
+    } else {
+      this.active++;
+    }
+    try {
+      return await fn();
+    } finally {
+      const next = this.queue.shift();
+      if (next) next();
+      else this.active--;
+    }
+  }
+}
+const sem = new Semaphore(1);
+
 export interface TvBarsOptions {
   /** TradingView resolution: "1", "5", "15", "60", "1D" */
   resolution?: string;
@@ -137,7 +159,7 @@ export async function getTvBars(fullSymbol: string, opts: TvBarsOptions = {}): P
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const candles = await fetchOnce(fullSymbol, opts);
+      const candles = await sem.run(() => fetchOnce(fullSymbol, opts));
       if (!candles.length) throw new Error("TradingView returned no bars");
       cache.set(key, candles);
       return candles;

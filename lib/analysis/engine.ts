@@ -273,8 +273,8 @@ function pullbackFactors(m: Metrics, levels: Level[]): Factor[] {
   else if (vc < 1.5) { vcScore = 1; vcDetail = `回調成交量 ${(vc * 100).toFixed(0)}% 放大 — 有人在沽貨`; }
   else { vcScore = 0; vcDetail = `回調成交量放大至 ${(vc * 100).toFixed(0)}% — 放量下跌，屬派發`; }
 
-  let confScore = 0;
-  let confDetail = "附近沒有明確支撐";
+  let confScore = 1;
+  let confDetail = "附近沒有明確支撐，止損位要靠 ATR 推算";
   const price = m.vwap ?? 0;
   const supports = levels.filter((l) => l.kind === "support" && l.distancePct >= -0.2);
   if (supports.length) {
@@ -283,7 +283,7 @@ function pullbackFactors(m: Metrics, levels: Level[]): Factor[] {
     if (d < 0.4) { confScore = 4; confDetail = `現價正貼住${nearest.label} $${num(nearest.price)} — 支撐匯合，止損位清晰`; }
     else if (d < 1) { confScore = 2.5; confDetail = `${nearest.label} $${num(nearest.price)} 在 ${d.toFixed(2)}% 之內，可作為止損參考`; }
     else if (d < 2.5) { confScore = 1; confDetail = `最近支撐 ${nearest.label} $${num(nearest.price)} 距 ${d.toFixed(2)}%`; }
-    else { confScore = 0; confDetail = `最近支撐在 ${d.toFixed(2)}% 之下，距離太遠`; }
+    else { confScore = 0.5; confDetail = `最近支撐在 ${d.toFixed(2)}% 之下，距離太遠`; }
   }
 
   return [
@@ -301,8 +301,8 @@ function pullbackFactors(m: Metrics, levels: Level[]): Factor[] {
 }
 
 function catalystFactors(q: Quote, sig: NewsSignals): Factor[] {
-  let newsScore = 1.5;
-  let newsDetail = "過去 48 小時沒有相關新聞 — 純技術走勢，延續性較難判斷";
+  let newsScore = 4;
+  let newsDetail = "過去 48 小時沒有相關新聞 — 純技術走勢；冇催化劑亦冇稀釋風險，中性處理";
   if (sig.hasNews) {
     const h = sig.freshHours;
     if (h !== null && h <= 12) { newsScore = 8; newsDetail = `有 ${h.toFixed(1)} 小時內的新消息 — 催化劑新鮮，日內仍會發酵`; }
@@ -310,7 +310,7 @@ function catalystFactors(q: Quote, sig: NewsSignals): Factor[] {
     else { newsScore = 3; newsDetail = "有相關新聞但已超過 48 小時 — 新鮮度不足"; }
   }
 
-  let quality = 0;
+  let quality = 1.5;
   let qualityDetail = "消息屬性中性";
   if (sig.offering || sig.dilution) { quality = -3; qualityDetail = "新聞關鍵字出現增發 / 稀釋 / 反向拆股 — 這是散戶接貨的最大陷阱"; }
   else if (sig.regulatory && sig.contract) { quality = 3; qualityDetail = "監管批准 + 商業合約類型消息 — 屬基本面催化"; }
@@ -421,7 +421,8 @@ export function deriveSetup(q: Quote, m: Metrics, sig: NewsSignals): SetupType {
   const lowFloat = fl !== null && fl < 2e7;
   const fresh = sig.freshHours !== null && sig.freshHours < 24;
 
-  if (m.aboveVwap === false && (m.lowerHighs >= 2 || (m.emaStacked === false && depth !== null && depth > 8))) {
+  const vwapBroken = m.vwap !== null && q.price < m.vwap * 0.995;
+  if (vwapBroken && (m.lowerHighs >= 2 || (m.emaStacked === false && depth !== null && depth > 8))) {
     return "FADE";
   }
   if (lowFloat && (q.rvol ?? 0) > 3 && q.changePct > 15) return "SQUEEZE";
@@ -590,7 +591,7 @@ function buildNarrative(
       m.vwap
         ? m.aboveVwap
           ? `現價仍站在 VWAP ${vwapTxt} 之上，日內買方未虧錢，回調屬獲利盤消化而非反轉。`
-          : `現價剛跌穿／貼近 VWAP ${vwapTxt}，屬多空分界，要見買盤才可入。`
+          : `現價貼近／略低於 VWAP ${vwapTxt}，屬多空分界，要見買盤才可入。`
         : "",
       plan
         ? `計劃：$ ${num(plan.entryLow)}–$${num(plan.entryHigh)} 分段買入，止損 $${num(plan.stop)}（風險 ${plan.riskPct}%），第一目標 $${num(plan.target1)}，風報比約 ${plan.rr}:1。`
@@ -703,6 +704,8 @@ export interface AnalyzeOptions {
   spyChangePct?: number | null;
   accountSize?: number;
   riskPct?: number;
+  /** reuse an already-fetched snapshot (saves a screener round-trip per symbol) */
+  quote?: Quote;
 }
 
 export async function analyzeSymbol(
@@ -711,7 +714,11 @@ export async function analyzeSymbol(
 ): Promise<Analysis> {
   const sym = symbol.toUpperCase();
 
-  const [quoteRaw, clock] = await Promise.all([getQuote(sym), getMarketClock()]);
+  const [fetched, clock] = await Promise.all([
+    opts.quote ? Promise.resolve(opts.quote) : getQuote(sym),
+    getMarketClock(),
+  ]);
+  const quoteRaw = fetched;
   if (!quoteRaw) throw new Error(`找不到 ${sym} 的報價（可能已下市或代號有誤）`);
 
   const intraday = await getIntradayCandles(sym, quoteRaw.exchange);
@@ -770,7 +777,9 @@ export async function analyzeSymbol(
   if (quote.volume < TUNING.minVolume) gates.push({ cap: 30, reason: "成交量過低" });
   if (quote.changePct < 3) gates.push({ cap: 45, reason: "動能不足" });
   if (quote.rvol !== null && quote.rvol < 1.2) gates.push({ cap: 52, reason: "RVOL < 1.2" });
-  if (metrics.aboveVwap === false && !metrics.emaStacked) gates.push({ cap: 48, reason: "失守 VWAP 且均線走弱" });
+  const vwapBroken =
+    metrics.vwap !== null && quote.price < metrics.vwap * 0.995; // >0.5% below VWAP
+  if (vwapBroken && !metrics.emaStacked) gates.push({ cap: 48, reason: "明顯失守 VWAP 且均線走弱" });
   if (metrics.pullbackFromHodPct !== null && metrics.pullbackFromHodPct > TUNING.dip.broken) {
     gates.push({ cap: 40, reason: "回調超過 15%" });
   }
@@ -887,54 +896,54 @@ export function quickScore(
         ? q.premarketChangePct
         : q.changePct;
 
-  // ① relative volume — 22
+  // ① relative volume — 20
   // On a breakout screen you want volume expansion. On a pullback screen the
   // opposite: a healthy pullback is a QUIET one, so the curve peaks near 1x.
   const rvol = q.rvol ?? 1;
   if (mode === "pullback") {
-    if (rvol >= 0.8 && rvol <= 1.6) s += 20;
-    else if (rvol > 1.6 && rvol <= 3) s += 14;
-    else if (rvol > 3) s += 8; // heavy volume on a red day can be distribution
-    else if (rvol >= 0.4) s += 12;
-    else s += 5;
+    if (rvol >= 0.8 && rvol <= 1.6) s += 18;
+    else if (rvol > 1.6 && rvol <= 3) s += 13;
+    else if (rvol > 3) s += 7; // heavy volume on a red day can be distribution
+    else if (rvol >= 0.4) s += 11;
+    else s += 4;
   } else {
-    s += clamp(((rvol - 0.8) / 4.2) * 22, 0, 22);
+    s += clamp(((rvol - 0.8) / 4.2) * 20, 0, 20);
     if (rvol >= 3) tags.push(`RVOL ${rvol.toFixed(1)}×`);
   }
 
-  // ② today's move — 18 (a red day is GOOD in a pullback screen)
+  // ② today's move — 16 (a red day is GOOD in a pullback screen)
   if (mode === "pullback") {
     if (today > 8) s += 4;
-    else if (today > 0) s += 9;
-    else if (today >= -3) s += 18;
-    else if (today >= -7) s += 13;
-    else s += 5;
+    else if (today > 0) s += 8;
+    else if (today >= -3) s += 16;
+    else if (today >= -7) s += 12;
+    else s += 4;
   } else {
     if (today < 3) s += 3;
-    else if (today < 8) s += 10;
-    else if (today <= 30) s += 18;
-    else if (today <= 60) s += 12;
-    else s += 7;
+    else if (today < 8) s += 9;
+    else if (today <= 30) s += 16;
+    else if (today <= 60) s += 11;
+    else s += 6;
   }
 
-  // ③ tradability — 14
-  let liq = 14;
-  if (q.price < 2) liq -= 9;
-  else if (q.price < 5) liq -= 5;
+  // ③ tradability — 12
+  let liq = 12;
+  if (q.price < 2) liq -= 8;
+  else if (q.price < 5) liq -= 4;
   else if (q.price < 10) liq -= 2;
-  if ((q.avgVolume10d ?? 0) < 5e5) liq -= 7;
-  else if ((q.avgVolume10d ?? 0) < 2e6) liq -= 3;
+  if ((q.avgVolume10d ?? 0) < 5e5) liq -= 6;
+  else if ((q.avgVolume10d ?? 0) < 2e6) liq -= 2;
   const floatEarly = q.floatShares ?? q.totalShares;
   if (floatEarly !== null && floatEarly < 1e7) liq -= 4;
-  s += clamp(liq, 0, 14);
+  s += clamp(liq, 0, 12);
 
-  // ④ pre-market — 8
+  // ④ pre-market — 6
   const pre = q.premarketChangePct;
-  s += pre === null ? 4 : pre > 5 ? 8 : pre > 0 ? 6 : pre > -3 ? 3 : 1;
+  s += pre === null ? 3 : pre > 5 ? 6 : pre > 0 ? 4.5 : pre > -3 ? 2 : 0.5;
 
-  // ⑤ relative strength vs SPY — 14
+  // ⑤ relative strength vs SPY — 10
   const rel = spyChangePct !== null ? q.changePct - spyChangePct : null;
-  s += rel === null ? 7 : clamp(rel * 0.9, -7, 14);
+  s += rel === null ? 5 : clamp(rel * 0.65, -5, 10);
 
   // ⑥ multi-day trend — 10
   const pw = q.perfWeek;
@@ -951,6 +960,22 @@ export function quickScore(
   else if (pullback > 5) s += 11;
   else if (pullback >= 1.5) s += 14;
   else s += 10;
+
+  // ⑧ VWAP position — 12
+  // This is the single best snapshot proxy for "did today's buyers keep control",
+  // and it is what makes the list agree with the deep engine's fade call.
+  const vw = q.vwap;
+  if (vw && vw > 0) {
+    const dist = ((q.price - vw) / vw) * 100;
+    if (dist >= 0 && dist <= 3) s += 12;
+    else if (dist > 3) s += 9;
+    else if (dist > -0.6) s += 5;
+    else if (dist > -2) s += 2;
+    else s += 0;
+    if (dist < -1) tags.push("跌穿 VWAP");
+  } else {
+    s += 6;
+  }
 
   if (floatEarly !== null && floatEarly < 2e7) tags.push("低流通");
   if (q.price < 5) tags.push("細價股");
@@ -973,7 +998,9 @@ export function quickScore(
   if (q.avgVolume10d !== null && q.avgVolume10d < 3e5) caps.push(45);
   if (pullback !== null && pullback > TUNING.dip.broken) caps.push(40);
   else if (pullback !== null && pullback > TUNING.dip.okTop) caps.push(55);
+  if (vw && q.price < vw * 0.98) caps.push(48); // clearly under VWAP
   score = Math.min(score, ...caps);
+
 
   const verdict: Verdict =
     score >= TUNING.verdict.strong

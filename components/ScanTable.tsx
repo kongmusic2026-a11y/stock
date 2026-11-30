@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ScanRow } from "@/lib/scan";
 import { ScoreBar, VerdictBadge, Delta } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num } from "@/lib/format";
@@ -39,17 +39,68 @@ export default function ScanTable({
   const primaryChange = (r: ScanRow) =>
     mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct;
 
+  /**
+   * Progressive verification: the page renders instantly from the snapshot,
+   * then the top few rows are re-scored with real 5-minute bars. Each check is
+   * its own request, which matters because TradingView only allows one chart
+   * session per serverless invocation.
+   */
+  const [verified, setVerified] = useState<
+    Record<string, { score: number; verdict: string; setup: string }>
+  >({});
+  const [verifying, setVerifying] = useState<Record<string, boolean>>({});
+  const started = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const targets = rows
+      .slice(0, 6)
+      .map((r) => r.symbol)
+      .filter((s) => !started.current.has(s));
+    if (!targets.length) return;
+    targets.forEach((s) => started.current.add(s));
+
+    // Deliberately no cleanup: React StrictMode mounts, unmounts and remounts
+    // effects in development, and cancelling here left the first request in
+    // flight forever because the symbols were already marked as started.
+    (async () => {
+      for (const sym of targets) {
+        setVerifying((v) => ({ ...v, [sym]: true }));
+        try {
+          const res = await fetch(`/api/analyze/${encodeURIComponent(sym)}`, { cache: "no-store" });
+          if (res.ok) {
+            const a = (await res.json()) as { score: number; verdict: string; setup: string };
+            setVerified((v) => ({ ...v, [sym]: { score: a.score, verdict: a.verdict, setup: a.setup } }));
+          }
+        } catch {
+          /* keep the snapshot score */
+        }
+        setVerifying((v) => {
+          const n = { ...v };
+          delete n[sym];
+          return n;
+        });
+      }
+    })();
+  }, [rows]);
+
+  const finalScore = (r: ScanRow) => verified[r.symbol]?.score ?? r.quick.score;
+  const finalVerdict = (r: ScanRow) => (verified[r.symbol]?.verdict ?? r.quick.verdict) as never;
+  const finalSetup = (r: ScanRow) => verified[r.symbol]?.setup ?? r.quick.setup;
+  const isVerified = (r: ScanRow) => Boolean(verified[r.symbol]);
+  const isVerifying = (r: ScanRow) => Boolean(verifying[r.symbol]);
+
   const view = useMemo(() => {
     const filtered = rows.filter((r) => {
       const text = `${r.symbol} ${r.name}`.toLowerCase();
       if (q && !text.includes(q.toLowerCase())) return false;
-      if (onlyBuy && r.quick.verdict !== "STRONG_BUY" && r.quick.verdict !== "BUY") return false;
+      const v = verified[r.symbol]?.verdict ?? r.quick.verdict;
+      if (onlyBuy && v !== "STRONG_BUY" && v !== "BUY") return false;
       return true;
     });
     const get = (r: ScanRow): number => {
       switch (sort.key) {
         case "score":
-          return r.quick.score;
+          return verified[r.symbol]?.score ?? r.quick.score;
         case "changePct":
           return mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct;
         case "rvol":
@@ -67,7 +118,7 @@ export default function ScanTable({
       }
     };
     return [...filtered].sort((a, b) => (sort.dir === "asc" ? get(a) - get(b) : get(b) - get(a)));
-  }, [rows, q, onlyBuy, sort, mode]);
+  }, [rows, q, onlyBuy, sort, mode, verified]);
 
   const head = (key: SortKey, label: string, align = "right") => {
     const active = sort.key === key;
@@ -115,13 +166,35 @@ export default function ScanTable({
           <a key={r.symbol} href={`/stock/${r.symbol}`} className="block px-3.5 py-3 active:bg-[#10161f]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <ScoreBar score={r.quick.score} width={38} />
+                {isVerifying(r) ? (
+                  <span className="num animate-pulse text-[10.5px] text-[#4cc2ff]">核實中</span>
+                ) : (
+                  <ScoreBar score={finalScore(r)} width={38} />
+                )}
                 <span className="num text-[14px] font-semibold">{r.symbol}</span>
                 <span className="rounded bg-[#161d28] px-1 py-0.5 text-[9px] uppercase text-[var(--color-dim2)]">
                   {r.exchange === "AMEX" ? "NYSE A" : r.exchange}
                 </span>
               </div>
-              <VerdictBadge verdict={r.quick.verdict} />
+              <div className="flex items-center gap-1.5">
+                {isVerified(r) && (
+                  <span className="rounded bg-[#1fd67f]/10 px-1 py-0.5 text-[9px] text-[#1fd67f]" title="已用 5 分鐘 K 線驗證">
+                    ✓
+                  </span>
+                )}
+                {isVerifying(r) && (
+                  <span className="animate-pulse rounded bg-[#4cc2ff]/10 px-1 py-0.5 text-[9px] text-[#4cc2ff]" title="正在拉 5 分鐘 K 線覆核">
+                    ⋯
+                  </span>
+                )}
+                {isVerifying(r) ? (
+                  <span className="rounded-md bg-[#161d28] px-1.5 py-0.5 text-[10.5px] text-[var(--color-dim2)]">
+                    核實中
+                  </span>
+                ) : (
+                  <VerdictBadge verdict={finalVerdict(r)} />
+                )}
+              </div>
             </div>
 
             <div className="mt-0.5 truncate pl-[46px] text-[11px] text-[var(--color-dim2)]">{r.name}</div>
@@ -149,7 +222,7 @@ export default function ScanTable({
             </div>
 
             <div className="mt-1 pl-[46px] text-[10.5px] text-[var(--color-dim2)]">
-              {SETUP_LABEL[r.quick.setup] ?? r.quick.setup}
+              {SETUP_LABEL[finalSetup(r)] ?? finalSetup(r)}
               {r.quick.tags.length ? ` · ${r.quick.tags.slice(0, 2).join(" · ")}` : ""}
             </div>
           </a>
@@ -193,7 +266,23 @@ export default function ScanTable({
                 className="group border-b border-[var(--color-line)]/60 transition-colors last:border-0 hover:bg-[#10161f]"
               >
                 <td className="px-3.5 py-2.5">
-                  <ScoreBar score={r.quick.score} />
+                  <div className="flex items-center gap-1.5">
+                    {isVerifying(r) ? (
+                      <span className="num animate-pulse text-[11px] text-[#4cc2ff]">核實中</span>
+                    ) : (
+                      <>
+                        <ScoreBar score={finalScore(r)} />
+                        {isVerified(r) && (
+                          <span
+                            className="rounded bg-[#1fd67f]/10 px-1 py-0.5 text-[9px] text-[#1fd67f]"
+                            title="已用 5 分鐘 K 線深度驗證"
+                          >
+                            ✓
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </td>
                 <td className="px-2 py-2.5">
                   <a href={`/stock/${r.symbol}`} className="block min-w-0">
@@ -289,9 +378,15 @@ export default function ScanTable({
                 </td>
                 <td className="px-3.5 py-2.5 text-right">
                   <div className="flex flex-col items-end gap-1">
-                    <VerdictBadge verdict={r.quick.verdict} />
+                    {isVerifying(r) ? (
+                      <span className="rounded-md bg-[#161d28] px-1.5 py-0.5 text-[11px] text-[var(--color-dim2)]">
+                        核實中
+                      </span>
+                    ) : (
+                      <VerdictBadge verdict={finalVerdict(r)} />
+                    )}
                     <span className="text-[10px] text-[var(--color-dim2)]">
-                      {SETUP_LABEL[r.quick.setup] ?? r.quick.setup}
+                      {isVerifying(r) ? "拉 5 分鐘 K 線…" : SETUP_LABEL[finalSetup(r)] ?? finalSetup(r)}
                     </span>
                   </div>
                 </td>

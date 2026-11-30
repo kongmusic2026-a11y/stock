@@ -20,7 +20,11 @@ export interface ScanResult {
   error?: string;
 }
 
-export async function runScan(presetId: string | null | undefined): Promise<ScanResult> {
+export async function runScan(
+  presetId: string | null | undefined,
+  opts: { accountSize?: number; riskPct?: number } = {},
+): Promise<ScanResult> {
+  const { accountSize = 10_000, riskPct = 0.75 } = opts;
   const clock = await getMarketClock();
   // Before the bell the useful screen is "what is gapping", not "what moved
   // yesterday", so the default preset follows the clock.
@@ -37,7 +41,7 @@ export async function runScan(presetId: string | null | undefined): Promise<Scan
 
   const spyChangePct = ctx.spy?.changePct ?? null;
 
-  const rows: ScanRow[] = raw
+  const ranked: ScanRow[] = raw
     .map((q) => withDerivedRvol(q, clock))
     .map((q) => ({
       ...q,
@@ -51,6 +55,8 @@ export async function runScan(presetId: string | null | undefined): Promise<Scan
       ),
     }))
     .sort((a, b) => b.quick.score - a.quick.score);
+
+  const rows = ranked;
 
   return {
     preset,

@@ -63,8 +63,6 @@ export default async function HomePage({
     );
   }
 
-  const strong = data.rows.filter((r) => r.quick.verdict === "STRONG_BUY").length;
-  const buyable = data.rows.filter((r) => r.quick.verdict === "BUY" || r.quick.verdict === "STRONG_BUY").length;
 
   return (
     <div className="space-y-4">
@@ -113,10 +111,8 @@ export default async function HomePage({
             掃描 <span className="num text-[var(--color-text)]">{data.rows.length}</span> 隻
           </span>
           <span className="text-[var(--color-dim2)]">
-            強力買入 <span className="num text-[#1fd67f]">{strong}</span>
-          </span>
-          <span className="text-[var(--color-dim2)]">
-            可買入 <span className="num text-[#7ee2b8]">{buyable}</span>
+            深度覆核{" "}
+            <span className="text-[var(--color-text)]">前 6 隻自動進行</span>
           </span>
           <span className="text-[var(--color-dim2)]">
             RVOL ≥ 3{" "}
