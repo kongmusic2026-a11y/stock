@@ -6,6 +6,33 @@ import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
 
 type Mode = "signin" | "signup";
 
+/** Supabase auth errors are terse and sometimes in English; make them actionable. */
+function humanizeAuthError(message: string, code?: string): string {
+  const m = `${code ?? ""} ${message}`.toLowerCase();
+  if (m.includes("email_address_invalid") || m.includes("invalid email")) {
+    return "Email 無效：Supabase 會檢查網域是否存在。請確認沒有打錯（例如 .com 打成 .con），也不要使用 example.com 這類保留域名。";
+  }
+  if (m.includes("already registered") || m.includes("user_already_exists")) {
+    return "這個 Email 已經註冊過了。請直接按「登入」；如果提示 Email 未確認，去信箱找確認信，或者叫我把確認要求關掉。";
+  }
+  if (m.includes("rate limit") || m.includes("over_email_send")) {
+    return "確認信發送太頻繁（Supabase 免費額度每小時只有幾封）。最簡單的做法是關閉 Email 確認，或直接在 Supabase Dashboard 手動建立用戶。";
+  }
+  if (m.includes("database error saving new user")) {
+    return "資料庫的用戶觸發器出錯（handle_new_user）。把這個訊息貼給我，我 1 分鐘內修。";
+  }
+  if (m.includes("weak password") || m.includes("password should be")) {
+    return "密碼太短，至少要 6 個字元。";
+  }
+  if (m.includes("signups not allowed") || m.includes("signup_disabled")) {
+    return "這個 Supabase 專案已停用註冊功能。到 Authentication → Sign In / Providers 開啟 Email 註冊。";
+  }
+  if (m.includes("email not confirmed")) {
+    return "Email 未確認。去信箱（包括垃圾郵件）點確認連結，或到 Supabase → Authentication → Sign In / Providers → Email 關掉「Confirm email」。";
+  }
+  return message;
+}
+
 export default function LoginForm({ next }: { next: string }) {
   const router = useRouter();
 
@@ -38,20 +65,16 @@ export default function LoginForm({ next }: { next: string }) {
 
     if (mode === "signup") {
       const { data, error } = await sb.auth.signUp({ email, password });
-      if (error) setMsg(error.message);
+      if (error) setMsg(humanizeAuthError(error.message, error.code));
       else if (data.session) router.replace(next);
       else
         setInfo(
-          "帳號已建立。Supabase 預設需要 Email 確認 — 請去信箱點確認連結，或到 Supabase → Authentication → Providers → Email 關閉「Confirm email」。",
+          "帳號已建立，但仲未登入 —— Supabase 預設要求你先去信箱點確認連結（檢查垃圾郵件）。收唔到信？叫我把確認要求關掉，或者喺 Supabase Dashboard → Authentication → Users 手動加你，勾「Auto Confirm User」。",
         );
     } else {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) {
-        setMsg(
-          /email not confirmed/i.test(error.message)
-            ? "Email 未確認。請去信箱點確認連結，或到 Supabase → Authentication → Providers → Email 關閉「Confirm email」。"
-            : error.message,
-        );
+        setMsg(humanizeAuthError(error.message, error.code));
       } else {
         router.replace(next);
       }
