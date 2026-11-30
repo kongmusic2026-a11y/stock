@@ -10,7 +10,7 @@ import TradePlanCard from "@/components/TradePlanCard";
 import RiskPanel from "@/components/RiskPanel";
 import StockActions from "@/components/StockActions";
 import { FactorRow, Stat, VerdictBadge, scoreColor } from "@/components/ui";
-import { SETUP_LABEL, compact, money, num, pct } from "@/lib/format";
+import { SETUP_LABEL, compact, money, num, pct, sectorLabel } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +114,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             </div>
             <p className="mt-1.5 max-w-[640px] truncate text-[12.5px] text-[var(--color-dim)]">
               {a.name}
-              {a.sector ? <span className="text-[var(--color-dim2)]"> · {a.sector}</span> : null}
+              {a.sector ? <span className="text-[var(--color-dim2)]"> · {sectorLabel(a.sector)}</span> : null}
             </p>
           </div>
 
@@ -409,6 +409,17 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               ["EMA20", m.ema20 ? money(m.ema20) : "—"],
               ["換手率", m.floatTurnover !== null ? `${num(m.floatTurnover, 2)}×` : "—"],
               ["距 HOD 時間", m.minutesSinceHod !== null ? `${num(m.minutesSinceHod, 0)} 分鐘` : "—"],
+              [
+                "財報日",
+                a.quote.earningsDate
+                  ? new Date(a.quote.earningsDate * 1000).toLocaleDateString("zh-HK", {
+                      year: "2-digit",
+                      month: "2-digit",
+                      day: "2-digit",
+                      timeZone: "America/New_York",
+                    })
+                  : "—",
+              ],
             ].map(([k, v]) => (
               <div key={k} className="flex items-baseline justify-between gap-2 border-b border-[var(--color-line)]/50 pb-1.5">
                 <span className="text-[11px] text-[var(--color-dim2)]">{k}</span>

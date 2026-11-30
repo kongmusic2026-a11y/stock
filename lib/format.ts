@@ -71,3 +71,31 @@ export const SETUP_LABEL: Record<string, string> = {
   FADE: "走弱派發",
   CHOP: "區間震盪",
 };
+
+const SECTOR_ZH: Record<string, string> = {
+  "Technology Services": "科技服務",
+  "Electronic Technology": "電子科技",
+  "Health Technology": "醫療科技",
+  "Health Services": "醫療服務",
+  "Non-Energy Minerals": "金屬礦產",
+  "Energy Minerals": "能源礦產",
+  "Process Industries": "化工材料",
+  "Producer Manufacturing": "工業製造",
+  "Industrial Services": "工業服務",
+  "Commercial Services": "商業服務",
+  "Distribution Services": "分銷",
+  "Consumer Services": "消費服務",
+  "Consumer Non-Durables": "日用消費",
+  "Consumer Durables": "耐用消費",
+  Finance: "金融",
+  "Retail Trade": "零售",
+  Transportation: "運輸",
+  Utilities: "公用事業",
+  Communications: "通訊",
+  Miscellaneous: "其他",
+};
+
+export function sectorLabel(sector: string | null | undefined): string {
+  if (!sector) return "未分類";
+  return SECTOR_ZH[sector] ?? sector;
+}

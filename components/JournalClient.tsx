@@ -50,7 +50,15 @@ function rOf(t: Trade): number | null {
   return reward / risk;
 }
 
-export default function JournalClient({ prefill }: { prefill: JournalPrefill }) {
+export default function JournalClient({
+  prefill,
+  accountSize = 10000,
+  riskPct = 0.75,
+}: {
+  prefill: JournalPrefill;
+  accountSize?: number;
+  riskPct?: number;
+}) {
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
@@ -154,6 +162,23 @@ export default function JournalClient({ prefill }: { prefill: JournalPrefill }) 
     setTrades((t) => t.filter((x) => x.id !== id));
   };
 
+  const budget = useMemo(() => {
+    const riskBudget = (accountSize * riskPct) / 100;
+    const openRisk = trades
+      .filter((t) => t.exit_price == null)
+      .reduce((acc, t) => {
+        const stop = t.stop_price ?? t.entry_price * 0.98;
+        return acc + Math.abs(t.entry_price - stop) * t.shares;
+      }, 0);
+    const today = new Date().toDateString();
+    const realizedToday = trades
+      .filter((t) => t.closed_at && new Date(t.closed_at).toDateString() === today)
+      .reduce((acc, t) => acc + (pnlOf(t) ?? 0), 0);
+    const openCount = trades.filter((t) => t.exit_price == null).length;
+    const pct = riskBudget > 0 ? (openRisk / riskBudget) * 100 : 0;
+    return { riskBudget, openRisk, realizedToday, openCount, pct };
+  }, [trades, accountSize, riskPct]);
+
   const stats = useMemo(() => {
     const closed = trades.filter((t) => t.exit_price != null);
     const rows = closed.map((t) => ({ t, pnl: pnlOf(t) ?? 0, r: rOf(t) }));
@@ -249,6 +274,56 @@ export default function JournalClient({ prefill }: { prefill: JournalPrefill }) 
       {error && (
         <p className="rounded-md bg-[#ff4d5e]/10 px-3 py-2 text-[12px] text-[var(--color-down)]">{error}</p>
       )}
+
+      {/* today's risk budget */}
+      <div className="card px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--color-dim2)]">
+            當日風險額度
+          </h2>
+          <span className="num text-[12px] text-[var(--color-dim)]">
+            ${budget.openRisk.toFixed(0)}{" "}
+            <span className="text-[var(--color-dim2)]">
+              / ${budget.riskBudget.toFixed(0)}（{accountSize.toLocaleString()} × {riskPct}%）
+            </span>
+          </span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#161d28]">
+          <div
+            className="h-full rounded-full transition-all"
+            style={{
+              width: `${Math.min(100, budget.pct)}%`,
+              background: budget.pct > 90 ? "#ff4d5e" : budget.pct > 50 ? "#f5a524" : "#1fd67f",
+            }}
+          />
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11.5px]">
+          <span className="text-[var(--color-dim2)]">
+            持倉 <span className="num text-[var(--color-text)]">{budget.openCount}</span> 筆
+          </span>
+          <span className="text-[var(--color-dim2)]">
+            若全部止損{" "}
+            <span className="num text-[var(--color-down)]">-${budget.openRisk.toFixed(0)}</span>
+          </span>
+          <span className="text-[var(--color-dim2)]">
+            今日已實現{" "}
+            <span
+              className={`num ${
+                budget.realizedToday >= 0 ? "text-[var(--color-up)]" : "text-[var(--color-down)]"
+              }`}
+            >
+              {budget.realizedToday >= 0 ? "+" : ""}
+              {budget.realizedToday.toFixed(0)}
+            </span>
+          </span>
+          {budget.pct > 90 && (
+            <span className="text-[var(--color-down)]">已用盡額度 — 唔好再開新倉</span>
+          )}
+        </div>
+        <p className="mt-2 text-[10.5px] leading-relaxed text-[var(--color-dim2)]">
+          額度用「入場價與止損距離 × 股數」計。如果你冇填止損，會以入場價 −2% 估算。
+        </p>
+      </div>
 
       {/* stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">

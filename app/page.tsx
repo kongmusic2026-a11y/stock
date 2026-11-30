@@ -3,6 +3,7 @@ import { runScan } from "@/lib/scan";
 import ScanTable from "@/components/ScanTable";
 import { Delta } from "@/components/ui";
 import { formatEt } from "@/lib/market/clock";
+import { sectorLabel } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,18 @@ export default async function HomePage({
     );
   }
 
+
+  // Where the money is actually rotating: sectors with 3+ names in the top 20.
+  const topSectors = Object.entries(
+    data.rows.slice(0, 20).reduce<Record<string, number>>((acc, r) => {
+      const k = sectorLabel(r.sector);
+      acc[k] = (acc[k] ?? 0) + 1;
+      return acc;
+    }, {}),
+  )
+    .filter(([, n]) => n >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
 
   return (
     <div className="space-y-4">
@@ -128,6 +141,20 @@ export default async function HomePage({
 
       <div className="flex flex-wrap items-center gap-3">
         <PresetTabs presets={data.presets} active={data.preset.id} />
+        {topSectors.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-[var(--color-dim2)]">資金集中：</span>
+            {topSectors.map(([name, n]) => (
+              <span
+                key={name}
+                className="rounded-md border border-[var(--color-line)] bg-[var(--color-panel)] px-2 py-0.5 text-[var(--color-dim)]"
+              >
+                {name}
+                <span className="num ml-1 text-[#1fd67f]">{n}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <ScanTable rows={data.rows} mode={(data.preset.scoreMode ?? "session") as "session" | "premarket" | "pullback"} />

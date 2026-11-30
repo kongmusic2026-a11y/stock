@@ -644,6 +644,19 @@ function buildWarnings(
   }
   if (q.price < 5) w.push(`股價 ${money(q.price)} 屬細價股 — 買賣價差與滑價會吃掉利潤`);
   if (sig.offering || sig.dilution) w.push("新聞出現增發／稀釋字眼 — 反彈極可能被新股供應壓死");
+  if (q.earningsDate) {
+    const days = (q.earningsDate - Date.now() / 1000) / 86_400;
+    if (days >= -1 && days <= 3) {
+      const d = new Date(q.earningsDate * 1000).toLocaleDateString("zh-HK", {
+        month: "2-digit",
+        day: "2-digit",
+        timeZone: "America/New_York",
+      });
+      w.push(
+        `財報將於 ${d} 公布（${Math.max(0, days).toFixed(0)} 日內）— 這類股票當日波幅極大，容易跳空，倉位要減半`,
+      );
+    }
+  }
   if (!hasIntradayBars) {
     w.push("5 分鐘 K 線暫時無法取得（上游限流或休市資料未更新）— 本頁評分只基於報價快照，請勿單憑分數落單");
   }
