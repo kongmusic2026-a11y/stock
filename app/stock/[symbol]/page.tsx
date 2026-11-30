@@ -5,7 +5,7 @@ import { getMarketContext } from "@/lib/market/tradingview";
 import { getIntradayCandles } from "@/lib/market/intraday";
 import { formatEt } from "@/lib/market/clock";
 import { buildChartPayload } from "@/lib/analysis/chart";
-import CandleChart from "@/components/CandleChart";
+import PriceChart from "@/components/PriceChart";
 import TradePlanCard from "@/components/TradePlanCard";
 import RiskPanel from "@/components/RiskPanel";
 import StockActions from "@/components/StockActions";
@@ -209,7 +209,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-[var(--color-line)] px-4 py-2.5">
               <h2 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--color-dim2)]">
-                5 分鐘 K 線 · 美東時間
+                K 線圖 · 美東時間
               </h2>
               <div className="flex items-center gap-3 text-[10.5px] text-[var(--color-dim2)]">
                 {m.hod ? <span className="num">H {money(m.hod)}</span> : null}
@@ -217,7 +217,13 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               </div>
             </div>
             {chart ? (
-              <CandleChart payload={chart} guides={guides} height={400} />
+              <PriceChart
+                symbol={a.symbol}
+                exchange={a.exchange}
+                initial={chart}
+                guides={guides}
+                height={400}
+              />
             ) : (
               <div className="flex h-[300px] flex-col items-center justify-center gap-2 px-6 text-center">
                 <p className="text-[13px] text-[var(--color-dim)]">K 線圖暫時無法載入</p>
