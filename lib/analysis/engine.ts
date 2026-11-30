@@ -915,6 +915,14 @@ export function quickScore(
 
   let score = Math.round(clamp(s, 0, 100));
 
+  // The snapshot already knows how far below the session high the stock is,
+  // so the list can apply the deep engine's most important veto: a stock that
+  // has given back most of its move is not a dip, it is a fade.
+  const pullback =
+    q.dayHigh && q.dayHigh > 0 ? ((q.dayHigh - q.price) / q.dayHigh) * 100 : null;
+  if (pullback !== null && pullback > TUNING.dip.broken) score = Math.min(score, 40);
+  else if (pullback !== null && pullback > TUNING.dip.okTop) score = Math.min(score, 55);
+
   // Same hard gates as the deep engine so the list never hypes junk.
   const caps: number[] = [];
   if (q.price < 1) { caps.push(20); tags.push("股價 <$1"); }
@@ -937,13 +945,15 @@ export function quickScore(
 
   const float = q.floatShares ?? q.totalShares;
   const setup: SetupType =
-    float !== null && float < 2e7 && (q.rvol ?? 0) > 3 && q.changePct > 15
-      ? "SQUEEZE"
-      : c > 20 && (q.premarketChangePct ?? 0) > 3
-        ? "NEWS_POP"
-        : c > 8
-          ? "DIP_BUY"
-          : "GAP_AND_GO";
+    pullback !== null && pullback > TUNING.dip.broken
+      ? "FADE"
+      : float !== null && float < 2e7 && (q.rvol ?? 0) > 3 && q.changePct > 15
+        ? "SQUEEZE"
+        : c > 20 && (q.premarketChangePct ?? 0) > 3
+          ? "NEWS_POP"
+          : c > 8
+            ? "DIP_BUY"
+            : "GAP_AND_GO";
 
   // Risk is deliberately separate from opportunity: a trade can be a great
   // setup and still be a 5/5 on the "could gap against me" scale.

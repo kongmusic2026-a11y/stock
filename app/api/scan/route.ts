@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { getMarketContext, getQuotes, scanMarket, type ScanOptions } from "@/lib/market/tradingview";
+import { getQuotes } from "@/lib/market/tradingview";
 import { getMarketClock } from "@/lib/market/clock";
 import { quickScore, withDerivedRvol } from "@/lib/analysis/engine";
-import { getPreset, PRESETS } from "@/lib/presets";
+import { runScan } from "@/lib/scan";
+import { PRESETS } from "@/lib/presets";
 
 export const dynamic = "force-dynamic";
 
@@ -13,39 +14,43 @@ export async function GET(request: Request) {
   const limit = Math.min(Number(url.searchParams.get("limit") ?? 40) || 40, 120);
 
   try {
-    const clock = await getMarketClock();
-
+    // Watchlist / portfolio lookups by explicit symbol list.
     if (symbols) {
-      const rows = await getQuotes(symbols.split(",").map((s) => s.trim()).filter(Boolean));
-      return NextResponse.json({
-        quotes: rows.map((q) => {
-          const derived = withDerivedRvol(q, clock);
-          return { ...derived, quick: quickScore(derived) };
-        }),
-        clock,
-        preset: null,
-      });
+      const [clock, rows] = await Promise.all([
+        getMarketClock(),
+        getQuotes(symbols.split(",").map((s) => s.trim()).filter(Boolean)),
+      ]);
+      return NextResponse.json(
+        {
+          quotes: rows.map((q) => {
+            const derived = withDerivedRvol(q, clock);
+            return {
+              ...derived,
+              pullbackPct:
+                derived.dayHigh && derived.dayHigh > 0
+                  ? ((derived.dayHigh - derived.price) / derived.dayHigh) * 100
+                  : null,
+              quick: quickScore(derived),
+            };
+          }),
+          clock,
+          preset: null,
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
 
-    const preset = getPreset(presetId);
-    const [raw, ctx] = await Promise.all([
-      scanMarket(preset.options as ScanOptions),
-      getMarketContext(),
-    ]);
-
-    const spy = ctx.spy?.changePct ?? null;
-    const quotes = raw
-      .map((q) => withDerivedRvol(q, clock))
-      .map((q) => ({ ...q, quick: quickScore(q, spy) }))
-      .sort((a, b) => b.quick.score - a.quick.score)
-      .slice(0, limit);
-
+    const result = await runScan(presetId);
     return NextResponse.json(
       {
-        quotes,
-        clock,
-        preset: { id: preset.id, label: preset.label },
-        context: { spy: ctx.spy?.changePct ?? null, qqq: ctx.qqq?.changePct ?? null, iwm: ctx.iwm?.changePct ?? null },
+        quotes: result.rows.slice(0, limit),
+        clock: result.clock,
+        preset: { id: result.preset.id, label: result.preset.label },
+        context: {
+          spy: result.context.spy?.changePct ?? null,
+          qqq: result.context.qqq?.changePct ?? null,
+          iwm: result.context.iwm?.changePct ?? null,
+        },
         presets: PRESETS.map((p) => ({ id: p.id, label: p.label, hint: p.hint })),
       },
       { headers: { "Cache-Control": "no-store" } },
