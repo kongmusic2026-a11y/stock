@@ -58,6 +58,8 @@ export default function ScanTable({
     Record<string, { score: number; verdict: string; setup: string }>
   >({});
   const [verifying, setVerifying] = useState<Record<string, boolean>>({});
+  /** flips once the whole shortlist has been checked, triggering one re-sort */
+  const [settled, setSettled] = useState(false);
   const started = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -89,6 +91,7 @@ export default function ScanTable({
           return n;
         });
       }
+      setSettled(true);
     })();
   }, [rows]);
 
@@ -98,18 +101,22 @@ export default function ScanTable({
   const isVerified = (r: ScanRow) => Boolean(verified[r.symbol]);
   const isVerifying = (r: ScanRow) => Boolean(verifying[r.symbol]);
 
+  // Still-verifying rows keep their snapshot rank; once the batch lands the
+  // list re-sorts once, so the final order always matches the numbers shown.
+  const basis = settled ? verified : null;
+
   const view = useMemo(() => {
     const filtered = rows.filter((r) => {
       const text = `${r.symbol} ${r.name}`.toLowerCase();
       if (q && !text.includes(q.toLowerCase())) return false;
-      const v = verified[r.symbol]?.verdict ?? r.quick.verdict;
+      const v = basis?.[r.symbol]?.verdict ?? r.quick.verdict;
       if (onlyBuy && v !== "STRONG_BUY" && v !== "BUY") return false;
       return true;
     });
     const get = (r: ScanRow): number => {
       switch (sort.key) {
         case "score":
-          return verified[r.symbol]?.score ?? r.quick.score;
+          return basis?.[r.symbol]?.score ?? r.quick.score;
         case "changePct":
           return mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct;
         case "rvol":
@@ -127,7 +134,8 @@ export default function ScanTable({
       }
     };
     return [...filtered].sort((a, b) => (sort.dir === "asc" ? get(a) - get(b) : get(b) - get(a)));
-  }, [rows, q, onlyBuy, sort, mode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, onlyBuy, sort, mode, basis]);
 
   const head = (key: SortKey, label: string, align = "right") => {
     const active = sort.key === key;
