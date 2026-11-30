@@ -11,6 +11,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { ChartPayload } from "@/lib/analysis/chart";
+import { useLive } from "@/components/LiveContext";
 
 export interface PriceGuide {
   price: number;
@@ -29,6 +30,9 @@ export default function CandleChart({
   height?: number;
 }) {
   const box = useRef<HTMLDivElement | null>(null);
+  const live = useLive();
+  const candleRef = useRef<ReturnType<ReturnType<typeof createChart>["addSeries"]> | null>(null);
+  const lastBarRef = useRef<ChartPayload["candles"][number] | null>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -75,6 +79,9 @@ export default function CandleChart({
       priceLineColor: "#4cc2ff",
       priceLineStyle: LineStyle.Dotted,
     });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    candleRef.current = candle as any;
+    lastBarRef.current = payload.candles[payload.candles.length - 1] ?? null;
     candle.setData(
       payload.candles.map((c) => ({
         time: c.time as UTCTimestamp,
@@ -135,6 +142,33 @@ export default function CandleChart({
       chart.remove();
     };
   }, [payload, guides, height]);
+
+  // Stream the live price into the forming candle so the chart does not sit
+  // frozen for five minutes between bars.
+  useEffect(() => {
+    const series = candleRef.current;
+    const last = lastBarRef.current;
+    const price = live?.tick?.price;
+    if (!series || !last || price == null || !Number.isFinite(price)) return;
+    const close = price;
+    const high = Math.max(last.high, close);
+    const low = Math.min(last.low, close);
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (series as any).update({
+        time: last.time as UTCTimestamp,
+        open: last.open,
+        high,
+        low,
+        close,
+      });
+    } catch {
+      /* chart disposed */
+    }
+    last.high = high;
+    last.low = low;
+    last.close = close;
+  }, [live?.tick?.seq, live?.tick?.price]);
 
   return (
     <div className="relative">

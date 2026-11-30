@@ -1,0 +1,100 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+
+export interface LiveTick {
+  symbol: string;
+  price: number | null;
+  change: number | null;
+  changePct: number | null;
+  volume: number | null;
+  bid: number | null;
+  ask: number | null;
+  high: number | null;
+  low: number | null;
+  time: number;
+  /** increments on every tick so consumers can detect direction changes */
+  seq: number;
+}
+
+interface LiveState {
+  tick: LiveTick | null;
+  connected: boolean;
+  /** "idle" until the first tick arrives */
+  status: "idle" | "connecting" | "live" | "error";
+}
+
+const LiveCtx = createContext<LiveState>({ tick: null, connected: false, status: "idle" });
+
+export const useLive = () => useContext(LiveCtx);
+
+export function LiveProvider({
+  symbol,
+  exchange,
+  children,
+}: {
+  symbol: string;
+  exchange: string;
+  children: React.ReactNode;
+}) {
+  const [state, setState] = useState<LiveState>({ tick: null, connected: false, status: "connecting" });
+  const seq = useRef(0);
+  const esRef = useRef<EventSource | null>(null);
+  const lastPrice = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const connect = () => {
+      if (cancelled) return;
+      const url = `/api/stream/${encodeURIComponent(symbol)}?exchange=${encodeURIComponent(exchange)}`;
+      const es = new EventSource(url);
+      esRef.current = es;
+
+      es.addEventListener("open", () => {
+        if (!cancelled) setState((s) => ({ ...s, connected: true, status: s.tick ? "live" : "connecting" }));
+      });
+
+      es.addEventListener("tick", (ev) => {
+        if (cancelled) return;
+        try {
+          const raw = JSON.parse((ev as MessageEvent).data) as Omit<LiveTick, "seq">;
+          // ignore duplicate prices to avoid pointless re-renders
+          if (raw.price !== null && raw.price === lastPrice.current) {
+            setState((s) => (s.status === "live" ? s : { ...s, status: "live", connected: true }));
+            return;
+          }
+          lastPrice.current = raw.price;
+          seq.current += 1;
+          setState({ tick: { ...raw, seq: seq.current }, connected: true, status: "live" });
+        } catch {
+          /* malformed frame */
+        }
+      });
+
+      es.addEventListener("error", () => {
+        if (cancelled) return;
+        setState((s) => ({ ...s, connected: false, status: s.tick ? "live" : "error" }));
+        // EventSource retries automatically; this only nudges a dead socket.
+        if (es.readyState === EventSource.CLOSED) {
+          es.close();
+          setTimeout(connect, 1500);
+        }
+      });
+
+      es.addEventListener("bye", () => {
+        es.close();
+        if (!cancelled) setTimeout(connect, 250);
+      });
+    };
+
+    connect();
+
+    return () => {
+      cancelled = true;
+      esRef.current?.close();
+    };
+  }, [symbol, exchange]);
+
+  return <LiveCtx.Provider value={state}>{children}</LiveCtx.Provider>;
+}

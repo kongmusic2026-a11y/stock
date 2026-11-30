@@ -12,6 +12,8 @@ import StockActions from "@/components/StockActions";
 import SessionBar from "@/components/SessionBar";
 import AiInsightCard from "@/components/AiInsightCard";
 import AutoRefresh from "@/components/AutoRefresh";
+import { LiveProvider } from "@/components/LiveContext";
+import LivePrice from "@/components/LivePrice";
 import { FactorRow, Stat, VerdictBadge, scoreColor } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num, pct, sectorLabel } from "@/lib/format";
 
@@ -100,6 +102,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       : [];
 
   return (
+    <LiveProvider symbol={a.symbol} exchange={a.exchange}>
     <div className="space-y-4">
       {/* ── header ─────────────────────────────────────────────── */}
       <section className="card px-5 py-4">
@@ -122,20 +125,11 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </div>
 
           <div className="flex items-end gap-6">
-            <div className="text-right">
-              <div className="num text-[26px] font-semibold leading-none">{money(a.price)}</div>
-              <div
-                className={`num mt-1 text-[13px] font-medium ${
-                  a.changePct >= 0 ? "text-[var(--color-up)]" : "text-[var(--color-down)]"
-                }`}
-              >
-                {a.changePct >= 0 ? "+" : ""}
-                {a.changePct.toFixed(2)}%
-                <span className="ml-1.5 text-[10.5px] text-[var(--color-dim2)]">
-                  前收 {money(a.quote.prevClose)}
-                </span>
-              </div>
-            </div>
+            <LivePrice
+              initialPrice={a.price}
+              initialChangePct={a.changePct}
+              prevClose={a.quote.prevClose}
+            />
 
             <div className="border-l border-[var(--color-line)] pl-6 text-right">
               <div className="text-[10.5px] uppercase tracking-wide text-[var(--color-dim2)]">
@@ -439,5 +433,6 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         </section>
       </div>
     </div>
+    </LiveProvider>
   );
 }

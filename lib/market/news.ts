@@ -1,7 +1,7 @@
 import { fetchText, TtlCache } from "./http";
 import type { NewsItem } from "@/lib/analysis/types";
 
-const cache = new TtlCache<NewsItem[]>(120_000);
+const cache = new TtlCache<NewsItem[]>(60_000);
 
 function decode(s: string): string {
   return s
@@ -55,7 +55,7 @@ function parseRss(xml: string, source: string, limit: number): NewsItem[] {
 async function getGoogleNews(symbol: string, limit: number, name?: string): Promise<NewsItem[]> {
   // The company name finds real articles; the bare ticker mostly finds noise.
   const term = name ? name.split(/[\s,]+/).slice(0, 3).join(" ") : symbol;
-  const q = encodeURIComponent(`"${term}" stock when:2d`);
+  const q = encodeURIComponent(`"${term}" stock when:1d`);
   const url = `https://news.google.com/rss/search?q=${q}&hl=en-US&gl=US&ceid=US:en`;
   try {
     const xml = await fetchText(url, { timeoutMs: 9_000 });

@@ -40,7 +40,7 @@ for (const vp of [
   for (const p of PAGES) {
     if (vp.name === "mobile" && !["/", "/stock/SOFI"].includes(p.path)) continue;
     try {
-      await page.goto(BASE + p.path, { waitUntil: "networkidle", timeout: 90_000 });
+      await page.goto(BASE + p.path, { waitUntil: "domcontentloaded", timeout: 90_000 });
       await page.waitForTimeout(1200);
       const file = `${OUT}/${p.name}-${vp.name}.png`;
       await page.screenshot({ path: file, fullPage: p.full });

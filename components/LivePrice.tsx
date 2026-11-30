@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useLive } from "@/components/LiveContext";
+import { money } from "@/lib/format";
+import { formatEt } from "@/lib/market/clock";
+
+export default function LivePrice({
+  initialPrice,
+  initialChangePct,
+  prevClose,
+}: {
+  initialPrice: number;
+  initialChangePct: number;
+  prevClose: number | null;
+}) {
+  const { tick, status } = useLive();
+  const price = tick?.price ?? initialPrice;
+  const changePct = tick?.changePct ?? initialChangePct;
+  const [flash, setFlash] = useState<"up" | "down" | null>(null);
+  const prev = useRef(price);
+
+  useEffect(() => {
+    if (price === prev.current) return;
+    setFlash(price > prev.current ? "up" : "down");
+    prev.current = price;
+    const t = setTimeout(() => setFlash(null), 450);
+    return () => clearTimeout(t);
+  }, [price]);
+
+  const up = changePct >= 0;
+  const liveColor =
+    flash === "up" ? "#1fd67f" : flash === "down" ? "#ff4d5e" : up ? "#1fd67f" : "#ff4d5e";
+
+  return (
+    <div className="text-right">
+      <div className="flex items-center justify-end gap-1.5">
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${status === "live" ? "live-dot" : ""}`}
+          style={{ background: status === "live" ? "#1fd67f" : "#5a6675" }}
+          title={
+            status === "live" ? "即時報價中" : status === "connecting" ? "連線中" : "未連上即時報價"
+          }
+        />
+        <span className="text-[9.5px] uppercase tracking-wider text-[var(--color-dim2)]">
+          {status === "live" ? "LIVE" : status === "connecting" ? "連線中" : "延遲"}
+        </span>
+      </div>
+
+      <div
+        className="num mt-0.5 text-[26px] font-semibold leading-none transition-colors duration-150"
+        style={{ color: flash ? liveColor : undefined }}
+      >
+        {money(price)}
+      </div>
+
+      <div
+        className={`num mt-1 text-[13px] font-medium ${up ? "text-[var(--color-up)]" : "text-[var(--color-down)]"}`}
+      >
+        {up ? "+" : ""}
+        {changePct.toFixed(2)}%
+        <span className="ml-1.5 text-[10.5px] text-[var(--color-dim2)]">
+          前收 {money(prevClose)}
+        </span>
+      </div>
+
+      <div className="num mt-0.5 flex items-center justify-end gap-2 text-[10px] text-[var(--color-dim2)]">
+        {tick?.bid != null && tick?.ask != null && (
+          <span>
+            {money(tick.bid)} / {money(tick.ask)}
+          </span>
+        )}
+        {tick?.time ? <span>{formatEt(tick.time)}</span> : null}
+      </div>
+    </div>
+  );
+}
