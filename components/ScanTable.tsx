@@ -22,7 +22,13 @@ function RiskPips({ risk }: { risk: number }) {
   );
 }
 
-export default function ScanTable({ rows }: { rows: ScanRow[] }) {
+export default function ScanTable({
+  rows,
+  mode = "session",
+}: {
+  rows: ScanRow[];
+  mode?: "session" | "premarket";
+}) {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
     key: "score",
     dir: "desc",
@@ -107,7 +113,9 @@ export default function ScanTable({ rows }: { rows: ScanRow[] }) {
               <th className="px-2 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)]">
                 股票
               </th>
-              <th className="px-2 py-2 text-right">{head("changePct", "升幅")}</th>
+              <th className="px-2 py-2 text-right">
+                {head("changePct", mode === "premarket" ? "盤前升幅" : "升幅")}
+              </th>
               <th className="px-2 py-2 text-right">{head("pullback", "距高點")}</th>
               <th className="px-2 py-2 text-right">{head("rvol", "RVOL")}</th>
               <th className="hidden px-2 py-2 text-right sm:table-cell">{head("volume", "成交量")}</th>
@@ -146,7 +154,16 @@ export default function ScanTable({ rows }: { rows: ScanRow[] }) {
                 </td>
                 <td className="px-2 py-2.5 text-right">
                   <div className="num font-semibold">{money(r.price)}</div>
-                  <Delta value={r.changePct} />
+                  {mode === "premarket" ? (
+                    <>
+                      <Delta value={r.premarketChangePct ?? r.changePct} />
+                      <div className="num text-[10px] text-[var(--color-dim2)]">
+                        前日 {(r.changePct >= 0 ? "+" : "") + r.changePct.toFixed(1)}%
+                      </div>
+                    </>
+                  ) : (
+                    <Delta value={r.changePct} />
+                  )}
                 </td>
                 <td className="px-2 py-2.5 text-right">
                   <span

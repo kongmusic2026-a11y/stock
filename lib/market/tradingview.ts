@@ -109,6 +109,7 @@ function rowToQuote(s: string, d: (number | string | null)[]): Quote {
 const cache = new TtlCache<Quote[]>(25_000);
 
 export interface ScanOptions {
+  /** omit to skip the change filter entirely (pre-market scans) */
   minChangePct?: number;
   maxChangePct?: number;
   minVolume?: number;
@@ -116,7 +117,9 @@ export interface ScanOptions {
   minRvol?: number;
   maxFloat?: number;
   exchanges?: string[];
-  sortBy?: "change" | "volume" | "average_volume_10d_calc";
+  minPremarketChange?: number;
+  minPremarketVolume?: number;
+  sortBy?: "change" | "volume" | "average_volume_10d_calc" | "premarket_change";
   limit?: number;
 }
 
@@ -127,7 +130,7 @@ export interface ScanOptions {
  */
 export async function scanMarket(opts: ScanOptions = {}): Promise<Quote[]> {
   const {
-    minChangePct = 3,
+    minChangePct,
     maxChangePct,
     minVolume = 500_000,
     minPrice = 1,
@@ -139,6 +142,8 @@ export async function scanMarket(opts: ScanOptions = {}): Promise<Quote[]> {
 
   const key = JSON.stringify([
     minChangePct,
+    opts.minPremarketChange,
+    opts.minPremarketVolume,
     maxChangePct,
     minVolume,
     minPrice,
@@ -151,10 +156,18 @@ export async function scanMarket(opts: ScanOptions = {}): Promise<Quote[]> {
   return cache.wrap(key, async () => {
     const filter: Record<string, unknown>[] = [
       { left: "exchange", operation: "in_range", right: exchanges },
-      { left: "change", operation: "greater", right: minChangePct },
       { left: "volume", operation: "greater", right: minVolume },
       { left: "close", operation: "greater", right: minPrice },
     ];
+    if (minChangePct !== undefined) {
+      filter.push({ left: "change", operation: "greater", right: minChangePct });
+    }
+    if (opts.minPremarketChange !== undefined) {
+      filter.push({ left: "premarket_change", operation: "greater", right: opts.minPremarketChange });
+    }
+    if (opts.minPremarketVolume !== undefined) {
+      filter.push({ left: "premarket_volume", operation: "greater", right: opts.minPremarketVolume });
+    }
     if (maxChangePct !== undefined) {
       filter.push({ left: "change", operation: "less", right: maxChangePct });
     }

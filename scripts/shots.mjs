@@ -27,7 +27,7 @@ for (const vp of [
 ]) {
   const ctx = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: 1,
     locale: "zh-HK",
   });
   const page = await ctx.newPage();

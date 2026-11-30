@@ -162,7 +162,12 @@ export async function getMarketClock(atSeconds?: number): Promise<MarketClock> {
     else if (p.minutes >= closeMin && p.minutes < POST_CLOSE_MIN) status = "post";
   }
 
-  const sessionDate = trading && p.minutes >= PRE_OPEN_MIN ? p.date : previousTradingDay(p.date);
+  // Before the bell the snapshot still belongs to the previous session, so that
+  // is the date the numbers on screen describe.
+  const sessionDate =
+    status === "pre" || (trading && p.minutes < PRE_OPEN_MIN)
+      ? previousTradingDay(p.date)
+      : p.date;
   const sessionHalf = HALF_DAYS.has(sessionDate);
   const sessionClose = sessionHalf ? HALF_CLOSE_MIN : CLOSE_MIN;
 

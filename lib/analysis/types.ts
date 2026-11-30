@@ -51,6 +51,8 @@ export type Severity = "good" | "warn" | "bad" | "neutral";
 export interface Factor {
   key: string;
   label: string;
+  /** false when the upstream data needed for this factor was unavailable */
+  available: boolean;
   /** max points this factor can contribute (negative for risk penalties) */
   weight: number;
   /** actual points (may be negative) */

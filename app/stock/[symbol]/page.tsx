@@ -271,19 +271,28 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             <div className="mt-2 divide-y divide-[var(--color-line)]">
               {GROUPS.map((g) => {
                 const items = a.factors.filter((f) => g.keys.includes(f.key));
-                const sum = items.reduce((acc, f) => acc + f.score, 0);
+                const avail = items.filter((f) => f.available);
+                const sum = avail.reduce((acc, f) => acc + f.score, 0);
+                const maxAvail = avail.reduce((acc, f) => acc + f.weight, 0);
                 return (
                   <div key={g.title} className="py-3">
                     <div className="flex items-baseline justify-between">
-                      <h3 className="text-[12.5px] font-semibold text-[var(--color-text)]">{g.title}</h3>
+                      <h3 className="text-[12.5px] font-semibold text-[var(--color-text)]">
+                        {g.title}
+                        {maxAvail < g.max && (
+                          <span className="ml-1.5 text-[9.5px] font-normal text-[var(--color-dim2)]">
+                            （{g.max - maxAvail} 分資料不足）
+                          </span>
+                        )}
+                      </h3>
                       <span className="num text-[11.5px] text-[var(--color-dim)]">
                         <span
                           className="font-semibold"
-                          style={{ color: scoreColor((sum / g.max) * 100) }}
+                          style={{ color: scoreColor(maxAvail ? (sum / maxAvail) * 100 : 0) }}
                         >
                           {sum.toFixed(1)}
                         </span>
-                        <span className="text-[var(--color-dim2)]"> / {g.max}</span>
+                        <span className="text-[var(--color-dim2)]"> / {maxAvail || g.max}</span>
                       </span>
                     </div>
                     <div className="mt-1">

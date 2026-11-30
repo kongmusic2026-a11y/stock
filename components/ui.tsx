@@ -66,6 +66,19 @@ export function Delta({ value, dp = 2 }: { value: number | null | undefined; dp?
 }
 
 export function FactorRow({ factor, max }: { factor: Factor; max: number }) {
+  if (!factor.available) {
+    return (
+      <div className="py-2.5 opacity-60">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[12.5px] text-[var(--color-dim)]">{factor.label}</span>
+          <span className="rounded bg-[#161d28] px-1.5 py-0.5 text-[9.5px] text-[var(--color-dim2)]">
+            資料不足
+          </span>
+        </div>
+        <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--color-dim2)]">{factor.detail}</p>
+      </div>
+    );
+  }
   const pct = max <= 0 ? 0 : Math.max(0, Math.min(1, factor.score / max));
   const color =
     factor.severity === "good"

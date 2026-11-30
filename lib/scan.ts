@@ -21,14 +21,18 @@ export interface ScanResult {
 }
 
 export async function runScan(presetId: string | null | undefined): Promise<ScanResult> {
-  const preset = getPreset(presetId);
+  const clock = await getMarketClock();
+  // Before the bell the useful screen is "what is gapping", not "what moved
+  // yesterday", so the default preset follows the clock.
+  const preset = presetId
+    ? getPreset(presetId)
+    : getPreset(clock.status === "pre" ? "premarket" : "dip");
 
-  const [raw, ctx, clock] = await Promise.all([
+  const [raw, ctx] = await Promise.all([
     scanMarket(preset.options).catch((e: unknown) => {
       throw e instanceof Error ? e : new Error("掃描失敗");
     }),
     getMarketContext().catch(() => ({ spy: null, qqq: null, iwm: null }) as MarketContext),
-    getMarketClock(),
   ]);
 
   const spyChangePct = ctx.spy?.changePct ?? null;
@@ -39,7 +43,7 @@ export async function runScan(presetId: string | null | undefined): Promise<Scan
       ...q,
       pullbackPct:
         q.dayHigh && q.dayHigh > 0 ? ((q.dayHigh - q.price) / q.dayHigh) * 100 : null,
-      quick: quickScore(q, spyChangePct),
+      quick: quickScore(q, spyChangePct, preset.scoreMode ?? "session"),
     }))
     .sort((a, b) => b.quick.score - a.quick.score);
 

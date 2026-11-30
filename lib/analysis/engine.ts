@@ -84,11 +84,9 @@ export function buildMetrics(
   const gapPct = prevClose && open ? percentChange(prevClose, open) : null;
 
   const minutesSinceOpen =
-    clock.regularStart && clock.status !== "closed"
+    clock.regularStart && (clock.status === "open" || clock.status === "post")
       ? clamp((clock.now - clock.regularStart) / 60, 0, 600)
-      : clock.regularStart && clock.regularEnd
-        ? (clock.regularEnd - clock.regularStart) / 60
-        : null;
+      : null;
 
   return {
     vwap: vw,
@@ -133,11 +131,20 @@ function makeFactor(
   weight: number,
   score: number,
   detail: string,
+  available = true,
 ): Factor {
   const ratio = weight === 0 ? 0 : score / weight;
   const severity: Factor["severity"] =
     ratio >= 0.72 ? "good" : ratio >= 0.42 ? "warn" : "bad";
-  return { key, label, weight, score: round(score, 2), detail, severity };
+  return {
+    key,
+    label,
+    available,
+    weight,
+    score: available ? round(score, 2) : 0,
+    detail,
+    severity: available ? severity : "neutral",
+  };
 }
 
 function momentumFactors(q: Quote, m: Metrics): Factor[] {
@@ -215,6 +222,7 @@ function trendFactors(m: Metrics, q: Quote): Factor[] {
     stackScore = 0;
     stackDetail = "價格失守 EMA20，日內上升結構破壞";
   }
+  const stackAvailable = !!(m.ema9 && m.ema20);
 
   const depth = m.pullbackFromHodPct;
   let hodScore = 0;
@@ -234,10 +242,17 @@ function trendFactors(m: Metrics, q: Quote): Factor[] {
   else { structScore = 1.5; structDetail = "結構中性，未有明確高低點序列"; }
 
   return [
-    makeFactor("vwap", "VWAP 位置", 8, vwapScore, vwapDetail),
-    makeFactor("emastack", "均線結構", 8, stackScore, stackDetail),
+    makeFactor("vwap", "VWAP 位置", 8, vwapScore, vwapDetail, !!m.vwap),
+    makeFactor("emastack", "均線結構", 8, stackScore, stackDetail, stackAvailable),
     makeFactor("hod", "距今日高點", 5, hodScore, hodDetail),
-    makeFactor("structure", "高低點結構", 4, structScore, structDetail),
+    makeFactor(
+      "structure",
+      "高低點結構",
+      4,
+      structScore,
+      m.barCount >= 20 ? structDetail : "5 分鐘 K 線不足，無法辨認擺動高低點",
+      m.barCount >= 20,
+    ),
   ];
 }
 
@@ -277,8 +292,15 @@ function pullbackFactors(m: Metrics, levels: Level[]): Factor[] {
   }
 
   return [
-    makeFactor("dipdepth", "回調深度", 10, depthScore, depthDetail),
-    makeFactor("volcontract", "回調量能收縮", 6, vcScore, vcDetail),
+    makeFactor("dipdepth", "回調深度", 10, depthScore, depthDetail, depth !== null),
+    makeFactor(
+      "volcontract",
+      "回調量能收縮",
+      6,
+      vcScore,
+      m.volumeContraction !== null ? vcDetail : "缺少 5 分鐘成交量，無法判斷回調是否縮量",
+      m.volumeContraction !== null,
+    ),
     makeFactor("confluence", "支撐匯合", 4, confScore, confDetail),
   ];
 }
@@ -626,7 +648,7 @@ function buildWarnings(
   if (!hasIntradayBars) {
     w.push("5 分鐘 K 線暫時無法取得（上游限流或休市資料未更新）— 本頁評分只基於報價快照，請勿單憑分數落單");
   }
-  if (m.minutesSinceOpen !== null && m.minutesSinceOpen > 330) {
+  if (clock.status === "open" && m.minutesSinceOpen !== null && m.minutesSinceOpen > 330) {
     w.push("已接近收市 — 流動性下降、趨勢可能被平倉盤扭曲，不宜新開倉");
   }
   if (m.hod && m.vwap && q.price > m.vwap * 1.05) {
@@ -649,10 +671,12 @@ export function computeRvol(q: Quote, clock: MarketClock): number | null {
   const avg = q.avgVolume10d;
   if (!avg || avg <= 0) return null;
 
-  if (clock.status === "pre") {
-    const pre = q.premarketVolume ?? 0;
-    // A pre-market gapper typically trades ~12% of a normal full day.
-    return pre > 0 ? pre / avg / 0.12 : null;
+  // Pre-market: the vendor's `volume` is the last completed session (that is
+  // the number a pre-market planner actually needs), so compare it directly
+  // against the 10-day average. Dividing pre-market volume by an arbitrary
+  // "expected share" made every stock look dead before the bell.
+  if (clock.status === "pre" || clock.status === "closed") {
+    return q.volume > 0 ? q.volume / avg : null;
   }
 
   const vol = q.volume;
@@ -714,8 +738,13 @@ export async function analyzeSymbol(
     ...riskFactors(quote, metrics, sig),
   ];
 
-  let raw = factors.reduce((a, f) => a + f.score, 0);
-  raw = clamp(raw, 0, 100);
+  // Normalise by the weight that could actually be evaluated. Missing data
+  // must not silently become a zero score — that would punish a stock for the
+  // vendor being rate-limited, which is exactly the wrong incentive.
+  const availableFactors = factors.filter((f) => f.available);
+  const availableWeight = availableFactors.reduce((a, f) => a + f.weight, 0) || 1;
+  const rawScore = availableFactors.reduce((a, f) => a + f.score, 0);
+  const raw = clamp((rawScore / availableWeight) * 100, 0, 100);
 
   // Hard gates: a stock can have great momentum and still be untradeable.
   const gates: { cap: number; reason: string }[] = [];
@@ -737,6 +766,13 @@ export async function analyzeSymbol(
   else if (score >= TUNING.verdict.wait) verdict = "WAIT";
 
   if (gates.some((g) => g.cap <= 30)) verdict = "AVOID";
+
+  // Without intraday bars the pullback itself was never verified. Hold the bar
+  // higher: a snapshot-only read can support "actionable" but never "strong".
+  if (!bars) {
+    if (verdict === "STRONG_BUY") verdict = "BUY";
+    if (score < TUNING.verdict.strong && verdict === "BUY") verdict = "WAIT";
+  }
 
   const confidence: Analysis["confidence"] =
     metrics.barCount >= 30 && quote.rvol !== null
@@ -807,7 +843,11 @@ export interface QuickScore {
  * Cheap 0–100 ranking for the scan table using only screener fields.
  * Deliberately mirrors the weights of the deep engine so the two agree.
  */
-export function quickScore(q: Quote, spyChangePct: number | null = null): QuickScore {
+export function quickScore(
+  q: Quote,
+  spyChangePct: number | null = null,
+  mode: "session" | "premarket" = "session",
+): QuickScore {
   const tags: string[] = [];
   let s = 0;
 
@@ -815,7 +855,9 @@ export function quickScore(q: Quote, spyChangePct: number | null = null): QuickS
   s += clamp(((rvol - 0.8) / 4.2) * 20, 0, 20);
   if (rvol >= 3) tags.push(`RVOL ${rvol.toFixed(1)}×`);
 
-  const c = q.changePct;
+  // In a pre-market scan the actionable number is the gap, not the previous
+  // session's move — score on whichever one the user is actually looking at.
+  const c = mode === "premarket" ? (q.premarketChangePct ?? q.changePct) : q.changePct;
   if (c < 3) s += 2;
   else if (c < 8) s += 9;
   else if (c <= 30) s += 16;
@@ -851,8 +893,8 @@ export function quickScore(q: Quote, spyChangePct: number | null = null): QuickS
   const caps: number[] = [];
   if (q.price < 1) { caps.push(20); tags.push("股價 <$1"); }
   if (q.volume < 300_000) caps.push(30);
-  if (q.price < 3 && q.changePct > 30) caps.push(50);
-  if (q.changePct > 60) caps.push(55);
+  if (q.price < 3 && c > 30) caps.push(50);
+  if (c > 60) caps.push(55);
   if (q.floatShares !== null && q.floatShares < 5e6) caps.push(58);
   if (q.floatShares === null && q.totalShares === null) caps.push(65);
   if (q.avgVolume10d !== null && q.avgVolume10d < 3e5) caps.push(45);

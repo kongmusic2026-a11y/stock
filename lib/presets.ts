@@ -5,9 +5,25 @@ export interface Preset {
   label: string;
   hint: string;
   options: ScanOptions;
+  /** rank on today's pre-market gap instead of the last session's move */
+  scoreMode?: "session" | "premarket";
 }
 
 export const PRESETS: Preset[] = [
+  {
+    id: "premarket",
+    label: "盤前異動",
+    hint: "盤前跳空 + 有成交量 — 開市前先標記今日的目標",
+    scoreMode: "premarket",
+    options: {
+      minPremarketChange: 3,
+      minPremarketVolume: 100_000,
+      minVolume: 200_000,
+      minPrice: 1,
+      sortBy: "premarket_change",
+      limit: 120,
+    },
+  },
   {
     id: "dip",
     label: "回調機會",
