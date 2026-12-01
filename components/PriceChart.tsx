@@ -539,7 +539,11 @@ export default function PriceChart({
                 className={`num font-semibold ${up ? "text-[var(--color-up)]" : "text-[var(--color-down)]"}`}
                 title={isDailyBar ? "與前一根 K 線收盤比較" : "與前收比較"}
               >
-                {isDailyBar && <span className="mr-0.5 text-[9px] font-normal text-[var(--color-dim2)]">當日</span>}
+                {isDailyBar && (
+                  <span className="mr-0.5 text-[9px] font-normal text-[var(--color-dim2)]">
+                    {p?.resolution === "1W" ? "本週" : p?.resolution === "1M" ? "本月" : "當日"}
+                  </span>
+                )}
                 {up ? "+" : ""}
                 {pct.toFixed(2)}%
               </span>
