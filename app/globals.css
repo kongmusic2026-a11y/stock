@@ -51,8 +51,9 @@
   --panel2: #eef2f7;
   --line: #e2e7ef;
   --line2: #c9d2de;
-  --dim: #5a6678;
-  --dim2: #8792a4;
+  /* light theme needs darker muted text: 10-11px labels at #8792a4 sit at ~3:1 */
+  --dim: #47556a;
+  --dim2: #64708a;
   --text: #0f172a;
 
   --up: #07925a;
