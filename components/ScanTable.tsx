@@ -15,6 +15,7 @@ import {
   subscribeSpark,
 } from "@/lib/spark-store";
 import RowSpark from "@/components/RowSpark";
+import FactorMatrix from "@/components/FactorMatrix";
 import WatchlistButton from "@/components/WatchlistButton";
 
 type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float" | "weekly";
@@ -38,9 +39,11 @@ export default function ScanTable({
   rows,
   mode = "session",
   pumpFade = false,
+  spy = null,
 }: {
   rows: ScanRow[];
   mode?: "session" | "premarket" | "pullback";
+  spy?: number | null;
   /** show the adjustable lookback for the 暴升回吐 screen */
   pumpFade?: boolean;
 }) {
@@ -103,6 +106,7 @@ export default function ScanTable({
   const [fadeWindow, setFadeWindow] = useState(3);
   const [minPump, setMinPump] = useState(80);
   const [onlyMatched, setOnlyMatched] = useState(true);
+  const [viewMode, setViewMode] = useState<"table" | "matrix">("table");
   const sparkV = useSyncExternalStore(subscribeSpark, getSparkVersion, getSparkVersion);
 
   const matchesFade = (r: ScanRow) =>
@@ -279,11 +283,32 @@ export default function ScanTable({
           />
           只看可買入
         </label>
-        <span className="ml-auto text-[11.5px] text-[var(--color-dim2)]">
+
+        <div className="ml-auto flex overflow-hidden rounded border border-[var(--color-line)] font-mono text-[10.5px]">
+          {(["table", "matrix"] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setViewMode(v)}
+              className={`px-2 py-0.5 ${
+                viewMode === v
+                  ? "bg-[var(--accent-weak)] text-[var(--color-up)]"
+                  : "text-[var(--color-dim2)] hover:text-[var(--color-dim)]"
+              }`}
+            >
+              {v === "table" ? "表格" : "因子矩陣"}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-[11.5px] text-[var(--color-dim2)]">
           {view.length} / {rows.length} 隻
         </span>
       </div>
 
+      {viewMode === "matrix" ? (
+        <FactorMatrix rows={view} spy={spy} />
+      ) : (
+        <>
       {/* ── mobile cards ─────────────────────────────────────── */}
       <div className="divide-y divide-[var(--color-line)] md:hidden">
         {view.map((r) => (
@@ -503,8 +528,13 @@ export default function ScanTable({
                     {r.atrPct ? `${num(r.atrPct, 1)}%` : "—"}
                   </span>
                 </td>
-                <td className="hidden px-2 py-1.5 text-right xl:table-cell">
-                  <Delta value={r.premarketChangePct} dp={1} />
+                <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                  <div className="flex flex-col items-end leading-tight">
+                    <Delta value={r.premarketChangePct} dp={1} />
+                    <span className="num text-[9px] text-[var(--color-dim2)]">
+                      {r.premarketVolume ? compact(r.premarketVolume) : "—"}
+                    </span>
+                  </div>
                 </td>
                 <td className="px-2 py-1.5">
                   <RiskPips risk={r.quick.risk} />
@@ -548,6 +578,8 @@ export default function ScanTable({
           </tbody>
         </table>
       </div>
+        </>
+      )}
     </div>
   );
 }

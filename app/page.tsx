@@ -205,6 +205,7 @@ export default async function HomePage({
           rows={data.rows}
           mode={(data.preset.scoreMode ?? "session") as "session" | "premarket" | "pullback"}
           pumpFade={data.preset.id === "pumpfade"}
+          spy={data.spyChangePct}
         />
       </LiveTapeProvider>
 
