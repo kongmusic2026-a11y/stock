@@ -52,7 +52,82 @@ export async function webullGet(path: string, query: Record<string, string>) {
     cache: "no-store",
   });
   const text = await res.text();
-  return { status: res.status, body: text.slice(0, 800) };
+  return { status: res.status, body: text };
 }
 
 export const snapshotPath = "/openapi/market-data/stock/snapshot";
+
+export interface WebullSnap {
+  symbol: string;
+  /** last trade (pre/post-market included) */
+  price: number;
+  /** last regular-session close */
+  lastClose: number;
+  /** previous session close */
+  prevClose: number;
+  volume: number;
+  bid: number | null;
+  ask: number | null;
+  at: number;
+}
+
+const snapCache = new Map<string, { at: number; data: WebullSnap }>();
+const SNAP_TTL = 5_000;
+
+function parseSnap(raw: Record<string, unknown>): WebullSnap | null {
+  const num = (v: unknown) => (v === null || v === undefined || v === "" ? NaN : Number(v));
+  const price = num(raw.price);
+  const lastClose = num(raw.close);
+  const prevClose = num(raw.pre_close);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const bid = num(raw.bid);
+  const ask = num(raw.ask);
+  return {
+    symbol: String(raw.symbol ?? ""),
+    price,
+    lastClose: Number.isFinite(lastClose) ? lastClose : prevClose,
+    prevClose: Number.isFinite(prevClose) ? prevClose : lastClose,
+    volume: num(raw.volume) || 0,
+    bid: Number.isFinite(bid) && bid > 0 ? bid : null,
+    ask: Number.isFinite(ask) && ask > 0 ? ask : null,
+    at: num(raw.last_trade_time) || Date.now(),
+  };
+}
+
+/** One call covers many NASDAQ symbols; NYSE needs a separate subscription. */
+export async function getWebullSnapshots(symbols: string[]): Promise<Map<string, WebullSnap>> {
+  const out = new Map<string, WebullSnap>();
+  if (!webullEnabled || !symbols.length) return out;
+  const now = Date.now();
+  const missing: string[] = [];
+  for (const s of symbols) {
+    const hit = snapCache.get(s.toUpperCase());
+    if (hit && now - hit.at < SNAP_TTL) out.set(s.toUpperCase(), hit.data);
+    else missing.push(s.toUpperCase());
+  }
+  if (!missing.length) return out;
+
+  for (let i = 0; i < missing.length; i += 50) {
+    const chunk = missing.slice(i, i + 50);
+    try {
+      const res = await webullGet(snapshotPath, {
+        symbols: chunk.join(","),
+        category: "US_STOCK",
+        extend_hour_required: "true",
+        overnight_required: "false",
+      });
+      if (res.status !== 200) continue;
+      const list = JSON.parse(res.body) as Record<string, unknown>[];
+      for (const raw of list) {
+        const snap = parseSnap(raw);
+        if (snap) {
+          out.set(snap.symbol.toUpperCase(), snap);
+          snapCache.set(snap.symbol.toUpperCase(), { at: Date.now(), data: snap });
+        }
+      }
+    } catch {
+      /* fall back to the TradingView figure */
+    }
+  }
+  return out;
+}

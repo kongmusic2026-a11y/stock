@@ -1,3 +1,4 @@
+import { getWebullSnapshots } from "@/lib/market/webull";
 import { getMarketContext, scanMarket, type MarketContext } from "@/lib/market/tradingview";
 import { getMarketClock, type MarketClock } from "@/lib/market/clock";
 import { quickScore, withDerivedRvol, type QuickScore } from "@/lib/analysis/engine";
@@ -58,10 +59,30 @@ export async function runScan(
 
   const rows = ranked;
 
+  // Webull covers NASDAQ only (Nasdaq Basic subscription); everything else
+  // keeps the TradingView figure. One batched call for the whole screen.
+  let enriched = rows;
+  const nasdaq = rows.filter((r) => r.exchange === "NASDAQ").map((r) => r.symbol);
+  if (nasdaq.length) {
+    const snaps = await getWebullSnapshots(nasdaq).catch(() => new Map());
+    if (snaps.size) {
+      enriched = rows.map((r) => {
+        const s = snaps.get(r.symbol.toUpperCase());
+        if (!s || !s.lastClose || s.lastClose <= 0) return r;
+        return {
+          ...r,
+          price: s.price,
+          premarketChangePct: ((s.price - s.lastClose) / s.lastClose) * 100,
+          ...(s.volume > 0 ? { premarketVolume: s.volume } : {}),
+        };
+      });
+    }
+  }
+
   return {
     preset,
     presets: PRESETS.map((p) => ({ id: p.id, label: p.label, hint: p.hint })),
-    rows,
+    rows: enriched,
     clock,
     context: ctx,
     spyChangePct,
