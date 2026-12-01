@@ -171,10 +171,10 @@ export default async function HomePage({
         </span>
         <span className="text-[var(--color-line2)]">│</span>
         <span>
-          REFRESH <span className="text-[var(--color-text)]">{data.clock.status === "open" ? "60s" : "手動"}</span>
+          REFRESH <span className="text-[var(--color-text)]">{data.clock.status === "open" ? "30s" : "手動"}</span>
         </span>
         <span className="ml-auto">
-          <AutoRefresh enabled={data.clock.status === "open"} intervalMs={60000} />
+          <AutoRefresh enabled={data.clock.status === "open"} intervalMs={30000} />
         </span>
       </div>
 

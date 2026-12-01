@@ -172,6 +172,7 @@ export default function PriceChart({
   } | null>(null);
   const linesRef = useRef<IPriceLine[]>([]);
   const ticksRef = useRef<{ t: number; p: number }[]>([]);
+  const lastRebuild = useRef(0);
   const lastTf = useRef(tf);
   const payloadRef = useRef<ChartPayload | null>(payload);
   payloadRef.current = payload;
@@ -395,7 +396,22 @@ export default function PriceChart({
     if (last && last.t === t.time && last.p === t.price) return;
     buf.push({ t: t.time, p: t.price });
     if (buf.length > 4000) buf.splice(0, buf.length - 4000);
-  }, [live?.tick?.seq, live?.tick?.price, live?.tick?.time]);
+
+    // Seconds timeframes are built purely from these ticks, so they have to be
+    // re-derived on every tick — rebuilding only on switch left the chart frozen.
+    const cfg = TIMEFRAMES.find((x) => x.id === tf);
+    if (cfg?.kind === "ticks") {
+      const now = Date.now();
+      if (now - (lastRebuild.current ?? 0) >= 250) {
+        lastRebuild.current = now;
+        const built = buildFromTicks(buf, cfg.bucket ?? 1, initial?.gmtoffset ?? -18_000);
+        if (built) {
+          setPayload(built);
+          setError(null);
+        }
+      }
+    }
+  }, [live?.tick?.seq, live?.tick?.price, live?.tick?.time, tf, initial?.gmtoffset]);
 
   /* ── switch timeframe ──────────────────────────────────────── */
   useEffect(() => {
