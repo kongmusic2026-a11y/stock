@@ -27,9 +27,12 @@ function RiskPips({ risk }: { risk: number }) {
 export default function ScanTable({
   rows,
   mode = "session",
+  pumpFade = false,
 }: {
   rows: ScanRow[];
   mode?: "session" | "premarket" | "pullback";
+  /** show the adjustable lookback for the 暴升回吐 screen */
+  pumpFade?: boolean;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
     key: "score",
@@ -61,6 +64,8 @@ export default function ScanTable({
   const [verifying, setVerifying] = useState<Record<string, boolean>>({});
   /** flips once the whole shortlist has been checked, triggering one re-sort */
   const [settled, setSettled] = useState(false);
+  const [fadeWindow, setFadeWindow] = useState(3);
+  const [minPump, setMinPump] = useState(80);
   const started = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -157,6 +162,44 @@ export default function ScanTable({
 
   return (
     <div className="card overflow-hidden">
+      {pumpFade && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--color-line)] bg-[#0a0e14] px-3.5 py-2">
+          <span className="text-[11px] text-[var(--color-dim2)]">觀察期</span>
+          <div className="flex overflow-hidden rounded border border-[var(--color-line)]">
+            {[3, 5, 10].map((n) => (
+              <button
+                key={n}
+                onClick={() => setFadeWindow(n)}
+                className={`px-2 py-0.5 text-[11px] ${
+                  fadeWindow === n ? "bg-[#ff4d5e]/15 text-[#ff8a95]" : "text-[var(--color-dim2)] hover:text-[var(--color-dim)]"
+                }`}
+              >
+                {n}日
+              </button>
+            ))}
+          </div>
+
+          <span className="text-[11px] text-[var(--color-dim2)]">最低升幅</span>
+          <div className="flex overflow-hidden rounded border border-[var(--color-line)]">
+            {[50, 80, 150].map((n) => (
+              <button
+                key={n}
+                onClick={() => setMinPump(n)}
+                className={`px-2 py-0.5 text-[11px] ${
+                  minPump === n ? "bg-[#ff4d5e]/15 text-[#ff8a95]" : "text-[var(--color-dim2)] hover:text-[var(--color-dim)]"
+                }`}
+              >
+                {n}%
+              </button>
+            ))}
+          </div>
+
+          <span className="text-[10.5px] text-[var(--color-dim2)]">
+            符合「{fadeWindow} 日內低位起升 ≥{minPump}%，且已回吐 ≥70%」的股票，走勢圖下會標紅
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] px-3.5 py-2.5">
         <input
           value={q}
@@ -190,7 +233,7 @@ export default function ScanTable({
                   <ScoreBar score={finalScore(r)} width={38} />
                 )}
                 <span className="num text-[14px] font-semibold">{r.symbol}</span>
-                <RowSpark symbol={r.symbol} exchange={r.exchange} width={52} height={18} livePrice={livePrice(r)} />
+                <RowSpark symbol={r.symbol} exchange={r.exchange} width={52} height={18} livePrice={livePrice(r)} fadeWindow={fadeWindow} minPump={minPump} />
                 <span className="rounded bg-[#161d28] px-1 py-0.5 text-[9px] uppercase text-[var(--color-dim2)]">
                   {r.exchange === "AMEX" ? "NYSE A" : r.exchange}
                 </span>
@@ -322,7 +365,7 @@ export default function ScanTable({
                   </a>
                 </td>
                 <td className="hidden px-1 py-2.5 text-center lg:table-cell">
-                  <RowSpark symbol={r.symbol} exchange={r.exchange} width={64} height={22} livePrice={livePrice(r)} />
+                  <RowSpark symbol={r.symbol} exchange={r.exchange} width={64} height={22} livePrice={livePrice(r)} fadeWindow={fadeWindow} minPump={minPump} />
                 </td>
                 <td className="px-2 py-2.5 text-right">
                   <div className="num font-semibold">{money(livePrice(r))}</div>

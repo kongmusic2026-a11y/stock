@@ -1,4 +1,4 @@
-import { emaSeries } from "./indicators";
+import { smaSeries } from "./indicators";
 import { regularSessionBars, type BarsResult } from "@/lib/market/yahoo";
 import { etParts } from "@/lib/market/clock";
 
@@ -26,11 +26,14 @@ export interface ChartPayload {
   gmtoffset: number;
   /** resolution this payload was built for, e.g. "5", "1D" */
   resolution: string;
+  /** last simple-MA values for the legend */
+  maValues: { ma5: number | null; ma10: number | null; ma20: number | null; vwap: number | null };
   candles: ChartBar[];
   volume: VolumeBar[];
   vwap: LinePoint[];
-  ema9: LinePoint[];
-  ema20: LinePoint[];
+  ma5: LinePoint[];
+  ma10: LinePoint[];
+  ma20: LinePoint[];
   sessionStart: number | null;
   last: number;
   high: number;
@@ -68,8 +71,9 @@ export function buildChartPayload(
   const regStart = source.length ? source[0].t : null;
 
   const closes = source.map((c) => c.c);
-  const e9 = emaSeries(closes, 9);
-  const e20 = emaSeries(closes, 20);
+  const m5 = smaSeries(closes, 5);
+  const m10 = smaSeries(closes, 10);
+  const m20 = smaSeries(closes, 20);
 
   // session-resetting VWAP (only for intraday)
   const vw: (number | null)[] = new Array(source.length).fill(null);
@@ -100,8 +104,9 @@ export function buildChartPayload(
   const candles: ChartBar[] = [];
   const volume: VolumeBar[] = [];
   const vwapLine: LinePoint[] = [];
-  const ema9Line: LinePoint[] = [];
-  const ema20Line: LinePoint[] = [];
+  const ma5Line: LinePoint[] = [];
+  const ma10Line: LinePoint[] = [];
+  const ma20Line: LinePoint[] = [];
 
   for (const c of all) {
     const t = c.t + offset;
@@ -115,8 +120,9 @@ export function buildChartPayload(
     const i = index.get(c.t);
     if (i !== undefined) {
       if (vw[i] != null) vwapLine.push({ time: t, value: vw[i] as number });
-      if (e9[i] != null) ema9Line.push({ time: t, value: e9[i] as number });
-      if (e20[i] != null) ema20Line.push({ time: t, value: e20[i] as number });
+      if (m5[i] != null) ma5Line.push({ time: t, value: m5[i] as number });
+      if (m10[i] != null) ma10Line.push({ time: t, value: m10[i] as number });
+      if (m20[i] != null) ma20Line.push({ time: t, value: m20[i] as number });
     }
   }
 
@@ -125,19 +131,28 @@ export function buildChartPayload(
   const high = Math.max(...candles.map((c) => c.high));
   const low = Math.min(...candles.map((c) => c.low));
 
+  const lastOf = (arr: LinePoint[]) => (arr.length ? arr[arr.length - 1].value : null);
+
   return {
     gmtoffset: offset,
     resolution,
+    maValues: {
+      ma5: lastOf(ma5Line),
+      ma10: lastOf(ma10Line),
+      ma20: lastOf(ma20Line),
+      vwap: lastOf(vwapLine),
+    },
     candles,
     volume,
     vwap: vwapLine,
-    ema9: ema9Line,
-    ema20: ema20Line,
+    ma5: ma5Line,
+    ma10: ma10Line,
+    ma20: ma20Line,
     sessionStart: regStart !== null ? regStart + offset : null,
     last: candles[candles.length - 1].close,
     high,
     low,
     spanPct: low > 0 ? ((high - low) / low) * 100 : 0,
-    hasOverlays: ema9Line.length > 2,
+    hasOverlays: ma5Line.length > 2,
   };
 }

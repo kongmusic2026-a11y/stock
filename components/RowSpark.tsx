@@ -56,11 +56,13 @@ export interface PumpFade {
 export function detectPumpFade(
   daily: { t: number; c: number }[],
   livePrice?: number | null,
+  windowSize = 3,
+  minPump = 80,
 ): PumpFade | null {
-  if (!daily || daily.length < 6) return null;
-  // 12 sessions covers the "it ran, then gave it all back" window without
-  // dragging in a pump from a month ago.
-  const recent = daily.slice(-12);
+  if (!daily || daily.length < windowSize + 2) return null;
+  // The lookback is deliberately short by default: "it ran 100% three days ago
+  // and is back where it started" is the trap this is hunting.
+  const recent = daily.slice(-(windowSize + 1));
   const lo = Math.min(...recent.map((d) => d.c));
   let peakIdx = 0;
   for (let i = 1; i < recent.length; i++) if (recent[i].c > recent[peakIdx].c) peakIdx = i;
@@ -76,7 +78,7 @@ export function detectPumpFade(
     pumpPct,
     retracePct,
     daysAgo,
-    matched: pumpPct >= 80 && retracePct >= 70 && daysAgo >= 1 && daysAgo <= 10,
+    matched: pumpPct >= minPump && retracePct >= 70 && daysAgo >= 1 && daysAgo <= windowSize,
   };
 }
 
@@ -86,12 +88,16 @@ export function RowSpark({
   width = 64,
   height = 22,
   livePrice,
+  fadeWindow = 3,
+  minPump = 80,
 }: {
   symbol: string;
   exchange: string;
   width?: number;
   height?: number;
   livePrice?: number | null;
+  fadeWindow?: number;
+  minPump?: number;
 }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [data, setData] = useState<SparkData | null>(() => cache.get(symbol)?.data ?? null);
@@ -130,7 +136,7 @@ export function RowSpark({
 
   const closes = data?.closes ?? [];
   const ready = closes.length > 2 && state === "done";
-  const fade = data ? detectPumpFade(data.daily ?? [], livePrice) : null;
+  const fade = data ? detectPumpFade(data.daily ?? [], livePrice, fadeWindow, minPump) : null;
   const showFade = Boolean(fade?.matched);
 
   let path = "";
@@ -171,7 +177,7 @@ export function RowSpark({
           className="num mt-0.5 whitespace-nowrap rounded bg-[#ff4d5e]/12 px-1 text-[9px] leading-[13px] text-[#ff8a95]"
           title={`${fade.daysAgo} 個交易日前低位起計曾升 ${fade.pumpPct.toFixed(0)}%，現已回吐 ${fade.retracePct.toFixed(0)}% —— 暴升回吐，唔好接`}
         >
-          {fade.daysAgo}日↑{fade.pumpPct.toFixed(0)}% 回吐{fade.retracePct.toFixed(0)}%
+          {fade.daysAgo}日↑{fade.pumpPct.toFixed(0)}%↓{fade.retracePct.toFixed(0)}%
         </span>
       )}
     </span>

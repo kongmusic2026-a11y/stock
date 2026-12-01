@@ -85,14 +85,19 @@ function buildFromTicks(
     return { time: c.time, value: pv / vol };
   });
 
-  const ema = (period: number) => {
-    const k = 2 / (period + 1);
-    let prev = candles[0].close;
-    return candles.map((c, i) => {
-      prev = i === 0 ? c.close : c.close * k + prev * (1 - k);
-      return { time: c.time, value: prev };
-    });
+  const sma = (period: number) => {
+    const out: { time: number; value: number }[] = [];
+    for (let i = 0; i < candles.length; i++) {
+      if (i < period - 1) continue;
+      let sum = 0;
+      for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
+      out.push({ time: candles[i].time, value: sum / period });
+    }
+    return out;
   };
+  const ma5 = sma(5);
+  const ma10 = sma(10);
+  const ma20 = sma(20);
 
   const high = Math.max(...candles.map((c) => c.high));
   const low = Math.min(...candles.map((c) => c.low));
@@ -100,11 +105,18 @@ function buildFromTicks(
   return {
     gmtoffset,
     resolution: `${bucket}s`,
+    maValues: {
+      ma5: ma5.length ? ma5[ma5.length - 1].value : null,
+      ma10: ma10.length ? ma10[ma10.length - 1].value : null,
+      ma20: ma20.length ? ma20[ma20.length - 1].value : null,
+      vwap: vwap.length ? vwap[vwap.length - 1].value : null,
+    },
     candles,
     volume,
     vwap,
-    ema9: ema(9),
-    ema20: ema(20),
+    ma5,
+    ma10,
+    ma20,
     sessionStart: candles[0].time,
     last: candles[candles.length - 1].close,
     high,
@@ -145,8 +157,9 @@ export default function PriceChart({
     candle: ISeriesApi<"Candlestick">;
     vol: ISeriesApi<"Histogram">;
     vwap: ISeriesApi<"Line">;
-    ema9: ISeriesApi<"Line">;
-    ema20: ISeriesApi<"Line">;
+    ma5: ISeriesApi<"Line">;
+    ma10: ISeriesApi<"Line">;
+    ma20: ISeriesApi<"Line">;
   } | null>(null);
   const linesRef = useRef<IPriceLine[]>([]);
   const ticksRef = useRef<{ t: number; p: number }[]>([]);
@@ -208,13 +221,25 @@ export default function PriceChart({
       priceLineColor: "#4cc2ff",
       priceLineStyle: LineStyle.Dotted,
     });
-    const vol = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: "volume" },
-      priceScaleId: "vol",
-      lastValueVisible: false,
-      priceLineVisible: false,
-    });
-    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+    // Futu-style split: price on top, volume in its own pane underneath.
+    const vol = chart.addSeries(
+      HistogramSeries,
+      {
+        priceFormat: { type: "volume" },
+        lastValueVisible: false,
+        priceLineVisible: false,
+      },
+      1,
+    );
+    try {
+      const panes = chart.panes();
+      panes[0]?.setStretchFactor(4);
+      panes[1]?.setStretchFactor(1);
+      // hide the volume pane's price scale — it is just "how many shares"
+      chart.priceScale("right", 1).applyOptions({ visible: false });
+    } catch {
+      /* panes API unavailable */
+    }
 
     const mkLine = (color: string, width: 1 | 2) =>
       chart.addSeries(LineSeries, {
@@ -229,8 +254,9 @@ export default function PriceChart({
       candle,
       vol,
       vwap: mkLine("#f5a524", 2),
-      ema9: mkLine("#4cc2ff", 1),
-      ema20: mkLine("#b06cff", 1),
+      ma5: mkLine("#e6edf5", 1),
+      ma10: mkLine("#4cc2ff", 1),
+      ma20: mkLine("#b06cff", 1),
     };
     chartRef.current = chart;
 
@@ -277,10 +303,9 @@ export default function PriceChart({
     });
     // Volume only makes sense on intraday bars; on monthly data it squashes the
     // price scale into a negative range.
+    // volume lives in its own pane now, so the price pane needs no bottom margin
     s.vol.applyOptions({ visible: intraday });
-    chart.priceScale("right").applyOptions({
-      scaleMargins: intraday ? { top: 0.08, bottom: 0.24 } : { top: 0.06, bottom: 0.06 },
-    });
+    chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: 0.04 } });
     s.candle.setData(
       payload.candles.map((c) => ({
         time: c.time as UTCTimestamp,
@@ -294,8 +319,9 @@ export default function PriceChart({
       payload.volume.map((v) => ({ time: v.time as UTCTimestamp, value: v.value, color: v.color })),
     );
     s.vwap.setData(payload.vwap.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
-    s.ema9.setData(payload.ema9.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
-    s.ema20.setData(payload.ema20.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+    s.ma5.setData(payload.ma5.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+    s.ma10.setData(payload.ma10.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+    s.ma20.setData(payload.ma20.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
 
     for (const l of linesRef.current) {
       try {
@@ -490,83 +516,88 @@ export default function PriceChart({
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-1.5 text-[10.5px]">
-        {(() => {
-          const p = payload;
-          const last = p?.candles[p.candles.length - 1];
-          const bar = hover ?? last;
-          if (!bar) return <span className="text-[var(--color-dim2)]">—</span>;
-          const isDailyBar = /D|W|M/.test(p?.resolution ?? "");
-          // Intraday: % vs previous close (the number people quote all day).
-          // Daily and above: the candle's OWN change vs the previous candle,
-          // otherwise a 2024 candle would show "vs the first bar on screen".
-          const idxInSeries = p ? p.candles.findIndex((c) => c.time === bar.time) : -1;
-          const prevBar = p && idxInSeries > 0 ? p.candles[idxInSeries - 1].close : null;
-          const ref0 = isDailyBar
-            ? (prevBar ?? bar.open)
-            : base && base > 0
-              ? base
-              : bar.open;
-          const pct = ref0 > 0 ? ((bar.close - ref0) / ref0) * 100 : 0;
-          const up = pct >= 0;
-          const t = new Date(bar.time * 1000);
-          const hhmm = t.toLocaleTimeString("en-GB", {
-            timeZone: "America/New_York",
-            hour: "2-digit",
-            minute: "2-digit",
-          });
-          const isDaily = isDailyBar;
-          const stamp = isDaily
-            ? t.toLocaleDateString("en-CA", { timeZone: "America/New_York" })
-            : hhmm;
-          return (
-            <>
-              <span className="num text-[var(--color-dim2)]">{stamp}</span>
-              <span className="num text-[var(--color-dim2)]">
-                開 <span className="text-[var(--color-text)]">{bar.open.toFixed(2)}</span>
-              </span>
-              <span className="num text-[var(--color-dim2)]">
-                高 <span className="text-[var(--color-text)]">{bar.high.toFixed(2)}</span>
-              </span>
-              <span className="num text-[var(--color-dim2)]">
-                低 <span className="text-[var(--color-text)]">{bar.low.toFixed(2)}</span>
-              </span>
-              <span className="num text-[var(--color-dim2)]">
-                收{" "}
-                <span className="font-semibold text-[var(--color-text)]">{bar.close.toFixed(2)}</span>
-              </span>
-              <span
-                className={`num font-semibold ${up ? "text-[var(--color-up)]" : "text-[var(--color-down)]"}`}
-                title={isDailyBar ? "與前一根 K 線收盤比較" : "與前收比較"}
-              >
-                {isDailyBar && (
-                  <span className="mr-0.5 text-[9px] font-normal text-[var(--color-dim2)]">
-                    {p?.resolution === "1W" ? "本週" : p?.resolution === "1M" ? "本月" : "當日"}
-                  </span>
-                )}
-                {up ? "+" : ""}
-                {pct.toFixed(2)}%
-              </span>
-              {hover && <span className="text-[10px] text-[#4cc2ff]">游標</span>}
-              <span className="ml-auto flex items-center gap-2.5">
-                {p && p.vwap.length > 2 && (
-                  <span className="flex items-center gap-1 text-[var(--color-dim2)]">
-                    <i className="inline-block h-[2px] w-3 bg-[#f5a524]" /> VWAP
-                  </span>
-                )}
-                <span className="flex items-center gap-1 text-[var(--color-dim2)]">
-                  <i className="inline-block h-[2px] w-3 bg-[#4cc2ff]" /> EMA9
-                </span>
-                <span className="flex items-center gap-1 text-[var(--color-dim2)]">
-                  <i className="inline-block h-[2px] w-3 bg-[#b06cff]" /> EMA20
-                </span>
-              </span>
-            </>
-          );
-        })()}
-      </div>
+      <div className="relative">
+        <div ref={box} className="w-full" />
 
-      <div ref={box} className="w-full" />
+        {/* Futu-style read-out: OHLC + change on one line, MAs on the next */}
+        <div className="pointer-events-none absolute left-2 top-1 z-10 space-y-0.5 rounded bg-[#07090d]/55 px-1.5 py-1 text-[10px] leading-[15px] backdrop-blur-sm">
+          {(() => {
+            const p = payload;
+            const last = p?.candles[p.candles.length - 1];
+            const bar = hover ?? last;
+            if (!p || !bar) return <span className="text-[var(--color-dim2)]">—</span>;
+
+            const isDailyBar = /D|W|M/.test(p.resolution);
+            const idx = p.candles.findIndex((c) => c.time === bar.time);
+            const prevBar = idx > 0 ? p.candles[idx - 1].close : null;
+            const ref0 = isDailyBar ? (prevBar ?? bar.open) : base && base > 0 ? base : bar.open;
+            const pct = ref0 > 0 ? ((bar.close - ref0) / ref0) * 100 : 0;
+            const up = pct >= 0;
+            const t = new Date(bar.time * 1000);
+            const stamp = isDailyBar
+              ? t.toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+              : t.toLocaleTimeString("en-GB", {
+                  timeZone: "America/New_York",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                });
+            const period =
+              p.resolution === "1W" ? "本週" : p.resolution === "1M" ? "本月" : isDailyBar ? "當日" : "";
+            const at = (arr: { time: number; value: number }[]) => {
+              for (let i = arr.length - 1; i >= 0; i--) if (arr[i].time === bar.time) return arr[i].value;
+              return arr.length ? arr[arr.length - 1].value : null;
+            };
+            const ma5 = at(p.ma5);
+            const ma10 = at(p.ma10);
+            const ma20 = at(p.ma20);
+            const vw = at(p.vwap);
+
+            return (
+              <>
+                <div className="flex flex-wrap items-center gap-x-2 text-[var(--color-dim2)]">
+                  <span className="num">{stamp}</span>
+                  <span className="num">
+                    開 <span className="text-[var(--color-text)]">{bar.open.toFixed(2)}</span>
+                  </span>
+                  <span className="num">
+                    高 <span className="text-[var(--color-text)]">{bar.high.toFixed(2)}</span>
+                  </span>
+                  <span className="num">
+                    低 <span className="text-[var(--color-text)]">{bar.low.toFixed(2)}</span>
+                  </span>
+                  <span className="num">
+                    收 <span className="font-semibold text-[var(--color-text)]">{bar.close.toFixed(2)}</span>
+                  </span>
+                  <span className={`num font-semibold ${up ? "text-[var(--color-up)]" : "text-[var(--color-down)]"}`}>
+                    {period && <span className="mr-0.5 text-[9px] font-normal text-[var(--color-dim2)]">{period}</span>}
+                    {up ? "+" : ""}
+                    {pct.toFixed(2)}%
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <span className="num text-[var(--color-dim2)]">
+                    MA5{" "}
+                    <span className="text-[#e6edf5]">{ma5 ? ma5.toFixed(2) : "—"}</span>
+                  </span>
+                  <span className="num text-[var(--color-dim2)]">
+                    MA10{" "}
+                    <span className="text-[#4cc2ff]">{ma10 ? ma10.toFixed(2) : "—"}</span>
+                  </span>
+                  <span className="num text-[var(--color-dim2)]">
+                    MA20{" "}
+                    <span className="text-[#b06cff]">{ma20 ? ma20.toFixed(2) : "—"}</span>
+                  </span>
+                  {vw !== null && (
+                    <span className="num text-[var(--color-dim2)]">
+                      VWAP <span className="text-[#f5a524]">{vw.toFixed(2)}</span>
+                    </span>
+                  )}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      </div>
 
       {error && !payload && (
         <div className="flex h-[200px] flex-col items-center justify-center gap-1 px-6 text-center">

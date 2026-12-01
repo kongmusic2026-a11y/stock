@@ -172,6 +172,7 @@ export default async function HomePage({
         <ScanTable
           rows={data.rows}
           mode={(data.preset.scoreMode ?? "session") as "session" | "premarket" | "pullback"}
+          pumpFade={data.preset.id === "pumpfade"}
         />
       </LiveTapeProvider>
 
