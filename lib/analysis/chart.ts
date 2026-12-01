@@ -100,7 +100,16 @@ export function buildChartPayload(
   const index = new Map<number, number>();
   source.forEach((c, i) => index.set(c.t, i));
 
-  const all = bars.candles.slice(-maxBars);
+  const all = bars.candles
+    .filter(
+      (c) =>
+        Number.isFinite(c.t) &&
+        Number.isFinite(c.o) &&
+        Number.isFinite(c.h) &&
+        Number.isFinite(c.l) &&
+        Number.isFinite(c.c),
+    )
+    .slice(-maxBars);
   const candles: ChartBar[] = [];
   const volume: VolumeBar[] = [];
   const vwapLine: LinePoint[] = [];
