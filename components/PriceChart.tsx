@@ -13,7 +13,8 @@ import {
   type IPriceLine,
   type UTCTimestamp,
 } from "lightweight-charts";
-import type { ChartPayload, ChartBar } from "@/lib/analysis/chart";
+import type { ChartPayload } from "@/lib/analysis/chart";
+import { buildFromTicks, tickWindowSec } from "@/lib/analysis/ticks";
 import { useLive } from "@/components/LiveContext";
 import { useTheme, cssColor } from "@/components/ThemeProvider";
 
@@ -46,93 +47,40 @@ const TIMEFRAMES: { id: string; label: string; kind: Kind; bucket?: number }[] =
   { id: "1mo", label: "月", kind: "remote" },
 ];
 
-/** Build second-resolution candles from the live tick buffer. */
-function buildFromTicks(
-  ticks: { t: number; p: number }[],
-  bucket: number,
-  gmtoffset: number,
-  maxBars = 240,
-): ChartPayload | null {
-  if (!ticks.length) return null;
-  const map = new Map<number, ChartBar & { v: number }>();
-  for (const tk of ticks) {
-    const b = Math.floor(tk.t / bucket) * bucket;
-    const cur = map.get(b);
-    if (!cur) {
-      map.set(b, { time: b + gmtoffset, open: tk.p, high: tk.p, low: tk.p, close: tk.p, v: 1 });
-    } else {
-      cur.high = Math.max(cur.high, tk.p);
-      cur.low = Math.min(cur.low, tk.p);
-      cur.close = tk.p;
-      cur.v += 1;
-    }
+/**
+ * Tick→bar→repaint probe. Off by default; enable per browser with `?debug=1`
+ * on the stock page (sticky for the tab session) or with
+ * NEXT_PUBLIC_CHART_DEBUG=1. Logs are prefixed `[chart]` so they filter cleanly.
+ */
+const DEBUG_KEY = "dip:chart-debug";
+function debugOn(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window as Window & { __DIP_CHART_DEBUG?: boolean };
+  if (w.__DIP_CHART_DEBUG !== undefined) return w.__DIP_CHART_DEBUG;
+  let on = process.env.NEXT_PUBLIC_CHART_DEBUG === "1";
+  try {
+    if (new URLSearchParams(window.location.search).has("debug")) on = true;
+    else if (window.sessionStorage.getItem(DEBUG_KEY) === "1") on = true;
+    if (on) window.sessionStorage.setItem(DEBUG_KEY, "1");
+  } catch {
+    /* private mode */
   }
-  const bars = [...map.entries()].sort((a, b) => a[0] - b[0]).map(([, c]) => c).slice(-maxBars);
-  if (!bars.length) return null;
-
-  const candles: ChartBar[] = bars.map(({ time, open, high, low, close }) => ({
-    time,
-    open,
-    high,
-    low,
-    close,
-  }));
-  const volume = bars.map(({ time, v, close, open }) => ({
-    time,
-    value: v,
-    up: close >= open,
-  }));
-
-  // running VWAP over the whole tick window
-  let pv = 0;
-  let vol = 0;
-  const vwap = bars.map((c) => {
-    const tp = (c.high + c.low + c.close) / 3;
-    pv += tp * Math.max(1, c.v);
-    vol += Math.max(1, c.v);
-    return { time: c.time, value: pv / vol };
-  });
-
-  const sma = (period: number) => {
-    const out: { time: number; value: number }[] = [];
-    for (let i = 0; i < candles.length; i++) {
-      if (i < period - 1) continue;
-      let sum = 0;
-      for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
-      out.push({ time: candles[i].time, value: sum / period });
-    }
-    return out;
-  };
-  const ma5 = sma(5);
-  const ma10 = sma(10);
-  const ma20 = sma(20);
-
-  const high = Math.max(...candles.map((c) => c.high));
-  const low = Math.min(...candles.map((c) => c.low));
-
-  return {
-    gmtoffset,
-    resolution: `${bucket}s`,
-    maValues: {
-      ma5: ma5.length ? ma5[ma5.length - 1].value : null,
-      ma10: ma10.length ? ma10[ma10.length - 1].value : null,
-      ma20: ma20.length ? ma20[ma20.length - 1].value : null,
-      vwap: vwap.length ? vwap[vwap.length - 1].value : null,
-    },
-    candles,
-    volume,
-    vwap,
-    ma5,
-    ma10,
-    ma20,
-    sessionStart: candles[0].time,
-    last: candles[candles.length - 1].close,
-    high,
-    low,
-    spanPct: low > 0 ? ((high - low) / low) * 100 : 0,
-    hasOverlays: true,
-  };
+  w.__DIP_CHART_DEBUG = on;
+  return on;
 }
+function dbg(event: string, data?: Record<string, unknown>) {
+  if (!debugOn()) return;
+  console.log(`[chart] ${event}`, data ?? "");
+}
+
+/** epoch seconds -> "HH:MM:SS ET" for log lines */
+const etClock = (t: number) =>
+  new Date(t * 1000).toLocaleTimeString("en-GB", {
+    timeZone: "America/New_York",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 
 export default function PriceChart({
   symbol,
@@ -381,8 +329,28 @@ export default function PriceChart({
     }
 
     if (lastTf.current !== payload.resolution) {
-      chart.timeScale().fitContent();
       lastTf.current = payload.resolution;
+      if (seconds) {
+        // Never fitContent() on seconds bars: fitting the window makes each
+        // 1-second candle sub-pixel and the chart reads as frozen. Keep the
+        // 6px spacing and park the newest bar at the right edge instead.
+        try {
+          chart.timeScale().scrollToPosition(0, false);
+        } catch {
+          /* chart disposed */
+        }
+      } else {
+        chart.timeScale().fitContent();
+      }
+      dbg("view", { res: payload.resolution, bars: payload.candles.length, seconds });
+    }
+    if (debugOn()) {
+      dbg("paint", {
+        res: payload.resolution,
+        bars: payload.candles.length,
+        first: etClock(payload.candles[0].time - payload.gmtoffset),
+        last: etClock(payload.candles[payload.candles.length - 1].time - payload.gmtoffset),
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payload, guides, theme]);
@@ -393,7 +361,10 @@ export default function PriceChart({
     if (!t || t.price == null) return;
     const buf = ticksRef.current;
     const last = buf[buf.length - 1];
-    if (last && last.t === t.time && last.p === t.price) return;
+    if (last && last.t === t.time && last.p === t.price) {
+      dbg("tick:skip-dup", { seq: t.seq, price: t.price, t: t.time });
+      return;
+    }
     buf.push({ t: t.time, p: t.price });
     if (buf.length > 4000) buf.splice(0, buf.length - 4000);
 
@@ -404,8 +375,19 @@ export default function PriceChart({
       const now = Date.now();
       if (now - (lastRebuild.current ?? 0) >= 250) {
         lastRebuild.current = now;
-        const built = buildFromTicks(buf, cfg.bucket ?? 1, initial?.gmtoffset ?? -18_000);
+        const bucket = cfg.bucket ?? 1;
+        const built = buildFromTicks(buf, bucket, initial?.gmtoffset ?? -18_000);
         if (built) {
+          if (debugOn()) {
+            dbg("rebuild", {
+              seq: t.seq,
+              tick: `${etClock(t.time)} ${t.price}`,
+              buffer: buf.length,
+              windowSec: tickWindowSec(bucket, 240),
+              bars: built.candles.length,
+              lastBar: etClock(built.candles[built.candles.length - 1].time - built.gmtoffset),
+            });
+          }
           setPayload(built);
           setError(null);
         }
@@ -422,6 +404,11 @@ export default function PriceChart({
       const built = buildFromTicks(ticksRef.current, config.bucket ?? 1, initial?.gmtoffset ?? -18_000);
       setPayload(built ?? null);
       setError(built ? null : "秒線由你切換開始累積，等幾秒就有第一根");
+      dbg("switch", {
+        tf,
+        buffer: ticksRef.current.length,
+        bars: built?.candles.length ?? 0,
+      });
       return;
     }
 
@@ -448,15 +435,6 @@ export default function PriceChart({
       alive = false;
     };
   }, [tf, symbol, exchange]);
-
-  /* ── seconds mode: rebuild whenever a tick lands ───────────── */
-  useEffect(() => {
-    const config = TIMEFRAMES.find((x) => x.id === tf);
-    if (config?.kind !== "ticks") return;
-    const built = buildFromTicks(ticksRef.current, config.bucket ?? 1, initial?.gmtoffset ?? -18_000);
-    if (built) setPayload(built);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live?.tick?.seq, tf]);
 
   /* ── intraday: nudge the forming candle ────────────────────── */
   useEffect(() => {
@@ -572,13 +550,19 @@ export default function PriceChart({
             const ref0 = isDailyBar ? (prevBar ?? bar.open) : base && base > 0 ? base : bar.open;
             const pct = ref0 > 0 ? ((bar.close - ref0) / ref0) * 100 : 0;
             const up = pct >= 0;
-            const t = new Date(bar.time * 1000);
+            // `bar.time` already carries gmtoffset (axis shows ET wall clock);
+            // undo it before formatting, otherwise the stamp is shifted twice
+            // (08:30 ET pre-market printed as 03:30).
+            const trueMs = (bar.time - (p.gmtoffset ?? 0)) * 1000;
+            const t = new Date(trueMs);
+            const withSeconds = /s$/.test(p.resolution);
             const stamp = isDailyBar
               ? t.toLocaleDateString("en-CA", { timeZone: "America/New_York" })
               : t.toLocaleTimeString("en-GB", {
                   timeZone: "America/New_York",
                   hour: "2-digit",
                   minute: "2-digit",
+                  ...(withSeconds ? { second: "2-digit" } : {}),
                 });
             const period =
               p.resolution === "1W" ? "本週" : p.resolution === "1M" ? "本月" : isDailyBar ? "當日" : "";

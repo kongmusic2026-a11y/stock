@@ -124,20 +124,31 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
           const v = payload?.v ?? {};
           if (v.lp === undefined && v.bid === undefined && v.ask === undefined) continue;
 
+          const nowSec = Math.floor(Date.now() / 1000);
           // Before the bell TradingView quotes bid/ask only; the mid is the
           // best live price we have, and the chart needs *something* to draw.
           const mid =
             v.bid !== undefined && v.ask !== undefined && v.bid > 0 && v.ask > 0
               ? (v.bid + v.ask) / 2
               : null;
-          const livePrice = v.lp ?? mid;
+
+          // The feed also replays the last regular-session print, whose lp_time
+          // is the previous close (hours old). Stamping that as "now" drew a
+          // fake candle; stamping it truthfully dragged the seconds chart's
+          // time axis back half a day. Only a print younger than 2 minutes
+          // counts as live; otherwise use the mid and let the old print go.
+          const hasLp = v.lp !== undefined && v.lp !== null;
+          const lpTime = hasLp ? (v.lp_time ?? nowSec) : null;
+          const lpFresh = hasLp && lpTime !== null && nowSec - lpTime <= 120;
+          const livePrice = lpFresh ? v.lp : mid;
+          if (livePrice === null || livePrice === undefined) continue;
 
           send("tick", {
             symbol: payload?.n ?? full,
             price: livePrice,
-            synthetic: v.lp === undefined || v.lp === null,
-            change: v.ch ?? null,
-            changePct: v.chp ?? null,
+            synthetic: !lpFresh,
+            change: lpFresh ? (v.ch ?? null) : null,
+            changePct: lpFresh ? (v.chp ?? null) : null,
             volume: v.volume ?? null,
             bid: v.bid ?? null,
             ask: v.ask ?? null,
@@ -145,9 +156,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
             low: v.low_price ?? null,
             open: v.open_price ?? null,
             prevClose: v.prev_close_price ?? null,
-            // A stale lp keeps its old timestamp, which painted pre-market ticks
-            // on yesterday's axis. Synthetic mid ticks are always "now".
-            time: v.lp !== undefined && v.lp !== null ? (v.lp_time ?? Math.floor(Date.now() / 1000)) : Math.floor(Date.now() / 1000),
+            // Synthetic mid ticks are always "now"; a fresh print keeps its
+            // exchange timestamp.
+            time: lpFresh && lpTime !== null ? lpTime : nowSec,
           });
         }
       });

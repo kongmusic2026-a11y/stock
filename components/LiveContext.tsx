@@ -13,6 +13,8 @@ export interface LiveTick {
   high: number | null;
   low: number | null;
   time: number;
+  /** true when the price is the bid/ask mid, not a trade print */
+  synthetic?: boolean;
   /** increments on every tick so consumers can detect direction changes */
   seq: number;
 }
@@ -40,13 +42,14 @@ export function LiveProvider({
   const [state, setState] = useState<LiveState>({ tick: null, connected: false, status: "connecting" });
   const seq = useRef(0);
   const esRef = useRef<EventSource | null>(null);
-  const lastPrice = useRef<number | null>(null);
+  const lastKey = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     const connect = () => {
       if (cancelled) return;
+      lastKey.current = null;
       const url = `/api/stream/${encodeURIComponent(symbol)}?exchange=${encodeURIComponent(exchange)}`;
       const es = new EventSource(url);
       esRef.current = es;
@@ -59,12 +62,15 @@ export function LiveProvider({
         if (cancelled) return;
         try {
           const raw = JSON.parse((ev as MessageEvent).data) as Omit<LiveTick, "seq">;
-          // ignore duplicate prices to avoid pointless re-renders
-          if (raw.price !== null && raw.price === lastPrice.current) {
+          // Dedupe on price **and** time: pre-market the mid can sit on the
+          // same value for minutes while the feed keeps ticking, and dropping
+          // those frames froze both the seconds chart axis and the tape.
+          const key = `${raw.price}@${raw.time}`;
+          if (key === lastKey.current) {
             setState((s) => (s.status === "live" ? s : { ...s, status: "live", connected: true }));
             return;
           }
-          lastPrice.current = raw.price;
+          lastKey.current = key;
           seq.current += 1;
           setState({ tick: { ...raw, seq: seq.current }, connected: true, status: "live" });
         } catch {

@@ -35,7 +35,7 @@ export default function TickTape() {
           bid: tick.bid ?? null,
           ask: tick.ask ?? null,
           dir,
-          synthetic: !tick.change,
+          synthetic: tick.synthetic ?? !tick.change,
         },
         ...old,
       ].slice(0, 40),
