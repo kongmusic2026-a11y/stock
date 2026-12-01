@@ -40,10 +40,13 @@ export default function ScanTable({
   mode = "session",
   pumpFade = false,
   spy = null,
+  session = "closed",
 }: {
   rows: ScanRow[];
   mode?: "session" | "premarket" | "pullback";
   spy?: number | null;
+  /** pre-market quotes: change *is* the pre-market move before the open */
+  session?: "pre" | "open" | "post" | "closed";
   /** show the adjustable lookback for the 暴升回吐 screen */
   pumpFade?: boolean;
 }) {
@@ -530,8 +533,19 @@ export default function ScanTable({
                 </td>
                 <td className="whitespace-nowrap px-2 py-1.5 text-right">
                   <div className="flex flex-col items-end leading-tight">
-                    <Delta value={r.premarketChangePct} dp={1} />
-                    <span className="num text-[9px] text-[var(--color-dim2)]">
+                    <Delta
+                      value={
+                        r.premarketChangePct ??
+                        // Before the bell the vendor row is just "price vs
+                        // previous close", i.e. the pre-market gap itself.
+                        (session === "pre" ? r.changePct : null)
+                      }
+                      dp={1}
+                    />
+                    <span
+                      className="num text-[9px] text-[var(--color-dim2)]"
+                      title={r.premarketVolume ? "盤前成交量" : "上游未提供盤前成交量"}
+                    >
                       {r.premarketVolume ? compact(r.premarketVolume) : "—"}
                     </span>
                   </div>
