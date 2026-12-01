@@ -472,7 +472,11 @@ export default function PriceChart({
           <button
             onClick={() => setUnit("percent")}
             className={`px-1.5 py-0.5 text-[10.5px] ${unit === "percent" ? "bg-[#1fd67f]/15 text-[#1fd67f]" : "text-[var(--color-dim2)]"}`}
-            title={base ? `相對 ${unit === "percent" ? "前收" : "前收"} 的百分比` : "百分軸"}
+            title={
+              /D|W|M/.test(payload?.resolution ?? "")
+                ? "百分軸：日線以上以畫面第一根 K 線為基準（十字讀數則顯示該根自身升跌）"
+                : "百分軸：相對前收"
+            }
           >
             %
           </button>
@@ -492,7 +496,17 @@ export default function PriceChart({
           const last = p?.candles[p.candles.length - 1];
           const bar = hover ?? last;
           if (!bar) return <span className="text-[var(--color-dim2)]">—</span>;
-          const ref0 = base && base > 0 ? base : bar.open;
+          const isDailyBar = /D|W|M/.test(p?.resolution ?? "");
+          // Intraday: % vs previous close (the number people quote all day).
+          // Daily and above: the candle's OWN change vs the previous candle,
+          // otherwise a 2024 candle would show "vs the first bar on screen".
+          const idxInSeries = p ? p.candles.findIndex((c) => c.time === bar.time) : -1;
+          const prevBar = p && idxInSeries > 0 ? p.candles[idxInSeries - 1].close : null;
+          const ref0 = isDailyBar
+            ? (prevBar ?? bar.open)
+            : base && base > 0
+              ? base
+              : bar.open;
           const pct = ref0 > 0 ? ((bar.close - ref0) / ref0) * 100 : 0;
           const up = pct >= 0;
           const t = new Date(bar.time * 1000);
@@ -501,7 +515,7 @@ export default function PriceChart({
             hour: "2-digit",
             minute: "2-digit",
           });
-          const isDaily = /D|W|M/.test(p?.resolution ?? "");
+          const isDaily = isDailyBar;
           const stamp = isDaily
             ? t.toLocaleDateString("en-CA", { timeZone: "America/New_York" })
             : hhmm;
@@ -521,7 +535,11 @@ export default function PriceChart({
                 收{" "}
                 <span className="font-semibold text-[var(--color-text)]">{bar.close.toFixed(2)}</span>
               </span>
-              <span className={`num font-semibold ${up ? "text-[var(--color-up)]" : "text-[var(--color-down)]"}`}>
+              <span
+                className={`num font-semibold ${up ? "text-[var(--color-up)]" : "text-[var(--color-down)]"}`}
+                title={isDailyBar ? "與前一根 K 線收盤比較" : "與前收比較"}
+              >
+                {isDailyBar && <span className="mr-0.5 text-[9px] font-normal text-[var(--color-dim2)]">當日</span>}
                 {up ? "+" : ""}
                 {pct.toFixed(2)}%
               </span>
