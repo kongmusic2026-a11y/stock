@@ -21,6 +21,8 @@ const rnd = (n = 12) =>
   );
 
 const cache = new TtlCache<Candle[]>(45_000);
+/** daily bars only change once a day — caching them keeps repeat loads cheap */
+const dailyCache = new TtlCache<Candle[]>(600_000);
 const failCache = new TtlCache<true>(30_000);
 
 /** Keep concurrent chart sessions polite — a scan fans out over ~10 symbols. */
@@ -43,7 +45,7 @@ class Semaphore {
     }
   }
 }
-const sem = new Semaphore(1);
+const sem = new Semaphore(4);
 
 export interface TvBarsOptions {
   /** TradingView resolution: "1", "5", "15", "60", "1D" */
@@ -152,7 +154,8 @@ function fetchOnce(fullSymbol: string, opts: TvBarsOptions): Promise<Candle[]> {
 /** 5-minute bars for `EXCHANGE:SYMBOL`, newest session included, oldest first. */
 export async function getTvBars(fullSymbol: string, opts: TvBarsOptions = {}): Promise<Candle[]> {
   const key = `${fullSymbol}|${opts.resolution ?? "5"}|${opts.count ?? 320}`;
-  const hit = cache.get(key);
+  const store = (opts.resolution ?? "5") === "1D" ? dailyCache : cache;
+  const hit = store.get(key) ?? cache.get(key);
   if (hit) return hit;
   if (failCache.get(key)) throw new Error("TradingView ws recently failed");
 
@@ -161,6 +164,7 @@ export async function getTvBars(fullSymbol: string, opts: TvBarsOptions = {}): P
     try {
       const candles = await sem.run(() => fetchOnce(fullSymbol, opts));
       if (!candles.length) throw new Error("TradingView returned no bars");
+      store.set(key, candles);
       cache.set(key, candles);
       return candles;
     } catch (err) {

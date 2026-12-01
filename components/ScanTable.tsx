@@ -5,7 +5,16 @@ import type { ScanRow } from "@/lib/scan";
 import { ScoreBar, VerdictBadge, Delta } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num } from "@/lib/format";
 import { useLiveTape } from "@/components/LiveTapeContext";
-import { RowSpark } from "@/components/RowSpark";
+import { useSyncExternalStore } from "react";
+import {
+  detectPumpFade,
+  getSpark,
+  getSparkVersion,
+  hasSpark,
+  loadSpark,
+  subscribeSpark,
+} from "@/lib/spark-store";
+import RowSpark from "@/components/RowSpark";
 import WatchlistButton from "@/components/WatchlistButton";
 
 type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float" | "weekly";
@@ -43,6 +52,18 @@ export default function ScanTable({
   const [onlyBuy, setOnlyBuy] = useState(false);
   const tape = useLiveTape();
 
+  // The pump-fade screen has to know every candidate before it can filter, so
+  // load the daily series for the first rows up front instead of waiting for
+  // each one to scroll into view.
+  useEffect(() => {
+    if (!pumpFade) return;
+    const PRELOAD = 20;
+    rows.slice(0, PRELOAD).forEach((r) => {
+      if (!hasSpark(r.symbol)) void loadSpark(r.symbol, r.exchange);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pumpFade, rows]);
+
   /** Streaming price wins over the snapshot for display purposes only. */
   const livePrice = (r: ScanRow) => tape[r.symbol]?.price ?? r.price;
   const liveChange = (r: ScanRow) =>
@@ -67,6 +88,16 @@ export default function ScanTable({
   const [settled, setSettled] = useState(false);
   const [fadeWindow, setFadeWindow] = useState(3);
   const [minPump, setMinPump] = useState(80);
+  const [onlyMatched, setOnlyMatched] = useState(true);
+  const sparkV = useSyncExternalStore(subscribeSpark, getSparkVersion, getSparkVersion);
+
+  const matchesFade = (r: ScanRow) =>
+    Boolean(
+      detectPumpFade(getSpark(r.symbol)?.daily, tape[r.symbol]?.price ?? null, fadeWindow, minPump)
+        ?.matched,
+    );
+  const checkedCount = rows.filter((r) => hasSpark(r.symbol)).length;
+  const matchedCount = rows.filter(matchesFade).length;
   const started = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -116,6 +147,7 @@ export default function ScanTable({
     const filtered = rows.filter((r) => {
       const text = `${r.symbol} ${r.name}`.toLowerCase();
       if (q && !text.includes(q.toLowerCase())) return false;
+      if (pumpFade && onlyMatched && !matchesFade(r)) return false;
       const v = basis?.[r.symbol]?.verdict ?? r.quick.verdict;
       if (onlyBuy && v !== "STRONG_BUY" && v !== "BUY") return false;
       return true;
@@ -142,7 +174,8 @@ export default function ScanTable({
     };
     return [...filtered].sort((a, b) => (sort.dir === "asc" ? get(a) - get(b) : get(b) - get(a)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, q, onlyBuy, sort, mode, basis]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, onlyBuy, sort, mode, basis, pumpFade, onlyMatched, fadeWindow, minPump, sparkV]);
 
   const head = (key: SortKey, label: string, align = "right") => {
     const active = sort.key === key;
@@ -195,8 +228,22 @@ export default function ScanTable({
             ))}
           </div>
 
-          <span className="text-[10.5px] text-[var(--color-dim2)]">
-            符合「{fadeWindow} 日內低位起升 ≥{minPump}%，且已回吐 ≥70%」的股票，走勢圖下會標紅
+          <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--color-dim)]">
+            <input
+              type="checkbox"
+              checked={onlyMatched}
+              onChange={(e) => setOnlyMatched(e.target.checked)}
+              className="h-3.5 w-3.5 accent-[var(--color-down)]"
+            />
+            只看符合
+          </label>
+
+          <span className="num text-[10.5px] text-[var(--color-dim2)]">
+            已檢查 {checkedCount}/{Math.min(rows.length, 20)} · 符合{" "}
+            <span className={matchedCount ? "font-semibold text-[var(--color-down)]" : ""}>
+              {matchedCount}
+            </span>{" "}
+            隻
           </span>
         </div>
       )}
@@ -295,7 +342,11 @@ export default function ScanTable({
         ))}
         {view.length === 0 && (
           <div className="px-4 py-12 text-center text-[13px] text-[var(--color-dim2)]">
-            這個條件下沒有符合的股票。
+            {pumpFade && onlyMatched && checkedCount < Math.min(rows.length, 20)
+              ? `正在檢查最波動的 ${Math.min(rows.length, 20)} 隻…（${checkedCount}/${Math.min(rows.length, 20)}）`
+              : pumpFade && onlyMatched
+                ? `呢批股票冇一隻符合「${fadeWindow} 日內升 ≥${minPump}% 並回吐 ≥70%」— 試下放寬到 10 日或 50%`
+                : "這個條件下沒有符合的股票。"}
           </div>
         )}
       </div>
