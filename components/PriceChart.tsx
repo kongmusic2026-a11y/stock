@@ -151,6 +151,16 @@ export default function PriceChart({
   const linesRef = useRef<IPriceLine[]>([]);
   const ticksRef = useRef<{ t: number; p: number }[]>([]);
   const lastTf = useRef(tf);
+  const payloadRef = useRef<ChartPayload | null>(payload);
+  payloadRef.current = payload;
+  const [hover, setHover] = useState<{
+    time: number;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number;
+  } | null>(null);
 
   /* ── create the chart once ─────────────────────────────────── */
   useEffect(() => {
@@ -223,6 +233,23 @@ export default function PriceChart({
       ema20: mkLine("#b06cff", 1),
     };
     chartRef.current = chart;
+
+    // Crosshair read-out: price *and* the % at that moment, which the axis
+    // formatter alone cannot show because it only renders one string.
+    chart.subscribeCrosshairMove((param) => {
+      const p = payloadRef.current;
+      if (!p || !param.time) {
+        setHover(null);
+        return;
+      }
+      const bar = p.candles.find((c) => c.time === (param.time as number));
+      if (!bar) {
+        setHover(null);
+        return;
+      }
+      const vol = p.volume.find((v) => v.time === bar.time)?.value ?? 0;
+      setHover({ time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: vol });
+    });
 
     const ro = new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth }));
     ro.observe(el);
@@ -459,6 +486,64 @@ export default function PriceChart({
         </span>
       </div>
 
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-1.5 text-[10.5px]">
+        {(() => {
+          const p = payload;
+          const last = p?.candles[p.candles.length - 1];
+          const bar = hover ?? last;
+          if (!bar) return <span className="text-[var(--color-dim2)]">—</span>;
+          const ref0 = base && base > 0 ? base : bar.open;
+          const pct = ref0 > 0 ? ((bar.close - ref0) / ref0) * 100 : 0;
+          const up = pct >= 0;
+          const t = new Date(bar.time * 1000);
+          const hhmm = t.toLocaleTimeString("en-GB", {
+            timeZone: "America/New_York",
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          const isDaily = /D|W|M/.test(p?.resolution ?? "");
+          const stamp = isDaily
+            ? t.toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+            : hhmm;
+          return (
+            <>
+              <span className="num text-[var(--color-dim2)]">{stamp}</span>
+              <span className="num text-[var(--color-dim2)]">
+                開 <span className="text-[var(--color-text)]">{bar.open.toFixed(2)}</span>
+              </span>
+              <span className="num text-[var(--color-dim2)]">
+                高 <span className="text-[var(--color-text)]">{bar.high.toFixed(2)}</span>
+              </span>
+              <span className="num text-[var(--color-dim2)]">
+                低 <span className="text-[var(--color-text)]">{bar.low.toFixed(2)}</span>
+              </span>
+              <span className="num text-[var(--color-dim2)]">
+                收{" "}
+                <span className="font-semibold text-[var(--color-text)]">{bar.close.toFixed(2)}</span>
+              </span>
+              <span className={`num font-semibold ${up ? "text-[var(--color-up)]" : "text-[var(--color-down)]"}`}>
+                {up ? "+" : ""}
+                {pct.toFixed(2)}%
+              </span>
+              {hover && <span className="text-[10px] text-[#4cc2ff]">游標</span>}
+              <span className="ml-auto flex items-center gap-2.5">
+                {p && p.vwap.length > 2 && (
+                  <span className="flex items-center gap-1 text-[var(--color-dim2)]">
+                    <i className="inline-block h-[2px] w-3 bg-[#f5a524]" /> VWAP
+                  </span>
+                )}
+                <span className="flex items-center gap-1 text-[var(--color-dim2)]">
+                  <i className="inline-block h-[2px] w-3 bg-[#4cc2ff]" /> EMA9
+                </span>
+                <span className="flex items-center gap-1 text-[var(--color-dim2)]">
+                  <i className="inline-block h-[2px] w-3 bg-[#b06cff]" /> EMA20
+                </span>
+              </span>
+            </>
+          );
+        })()}
+      </div>
+
       <div ref={box} className="w-full" />
 
       {error && !payload && (
@@ -467,19 +552,7 @@ export default function PriceChart({
         </div>
       )}
 
-      <div className="pointer-events-none absolute left-2 top-9 flex flex-wrap items-center gap-2.5 text-[10px]">
-        {payload && payload.vwap.length > 2 && (
-          <span className="flex items-center gap-1 text-[var(--color-dim2)]">
-            <i className="inline-block h-[2px] w-3 bg-[#f5a524]" /> VWAP
-          </span>
-        )}
-        <span className="flex items-center gap-1 text-[var(--color-dim2)]">
-          <i className="inline-block h-[2px] w-3 bg-[#4cc2ff]" /> EMA9
-        </span>
-        <span className="flex items-center gap-1 text-[var(--color-dim2)]">
-          <i className="inline-block h-[2px] w-3 bg-[#b06cff]" /> EMA20
-        </span>
-      </div>
+
     </div>
   );
 }

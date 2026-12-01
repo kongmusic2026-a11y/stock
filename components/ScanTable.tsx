@@ -5,7 +5,7 @@ import type { ScanRow } from "@/lib/scan";
 import { ScoreBar, VerdictBadge, Delta } from "@/components/ui";
 import { SETUP_LABEL, compact, money, num } from "@/lib/format";
 import { useLiveTape } from "@/components/LiveTapeContext";
-import Sparkline from "@/components/Sparkline";
+import { RowSpark } from "@/components/RowSpark";
 
 type SortKey = "score" | "changePct" | "rvol" | "volume" | "pullback" | "risk" | "float" | "weekly";
 
@@ -190,7 +190,7 @@ export default function ScanTable({
                   <ScoreBar score={finalScore(r)} width={38} />
                 )}
                 <span className="num text-[14px] font-semibold">{r.symbol}</span>
-                <Sparkline symbol={r.symbol} exchange={r.exchange} width={52} height={18} />
+                <RowSpark symbol={r.symbol} exchange={r.exchange} width={52} height={18} livePrice={livePrice(r)} />
                 <span className="rounded bg-[#161d28] px-1 py-0.5 text-[9px] uppercase text-[var(--color-dim2)]">
                   {r.exchange === "AMEX" ? "NYSE A" : r.exchange}
                 </span>
@@ -322,7 +322,7 @@ export default function ScanTable({
                   </a>
                 </td>
                 <td className="hidden px-1 py-2.5 text-center lg:table-cell">
-                  <Sparkline symbol={r.symbol} exchange={r.exchange} width={64} height={22} />
+                  <RowSpark symbol={r.symbol} exchange={r.exchange} width={64} height={22} livePrice={livePrice(r)} />
                 </td>
                 <td className="px-2 py-2.5 text-right">
                   <div className="num font-semibold">{money(livePrice(r))}</div>

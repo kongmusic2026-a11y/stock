@@ -26,6 +26,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
     while (i > 0 && etParts(candles[i - 1].t).date === lastDate) i--;
     const session = candles.slice(i);
 
+    // Daily closes let the list flag "pumped 100%+ a few days ago, now back to
+    // where it started" without a second request per row.
+    let daily: { t: number; c: number }[] = [];
+    try {
+      const d = await getTvBars(`${exchange}:${symbol.toUpperCase()}`, {
+        resolution: "1D",
+        count: 30,
+      });
+      daily = d.slice(-20).map((c) => ({ t: c.t, c: Number(c.c.toFixed(4)) }));
+    } catch {
+      /* sparkline still useful without it */
+    }
+
     return NextResponse.json(
       {
         symbol: symbol.toUpperCase(),
@@ -33,6 +46,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
         open: session[0]?.o ?? null,
         high: Math.max(...session.map((c) => c.h)),
         low: Math.min(...session.map((c) => c.l)),
+        daily,
       },
       { headers: { "Cache-Control": "no-store" } },
     );

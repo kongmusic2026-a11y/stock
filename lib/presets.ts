@@ -67,6 +67,19 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: "pumpfade",
+    label: "暴升回吐",
+    hint: "本週極高波動、曾單日暴升但已回吐 — 專門捉「升 100% 然後返原點」的陷阱",
+    options: {
+      minVolatility: 14,
+      maxChangePct: 5,
+      minVolume: 1_000_000,
+      minPrice: 1,
+      sortBy: "Volatility.W",
+      limit: 120,
+    },
+  },
+  {
     id: "gainers",
     label: "升幅榜",
     hint: "當日升幅最大，包含爆炒細價股",

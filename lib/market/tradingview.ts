@@ -136,7 +136,7 @@ export interface ScanOptions {
   maxPerfWeek?: number;
   /** daily volatility %, keeps dead large caps out of a day-trading screen */
   minVolatility?: number;
-  sortBy?: "change" | "volume" | "average_volume_10d_calc" | "premarket_change" | "Perf.W";
+  sortBy?: "change" | "volume" | "average_volume_10d_calc" | "premarket_change" | "Perf.W" | "Volatility.W";
   limit?: number;
 }
 
