@@ -119,12 +119,15 @@ export default function PriceChart({
   exchange,
   initial,
   guides = [],
+  prevClose = null,
   height = 400,
 }: {
   symbol: string;
   exchange: string;
   initial: ChartPayload | null;
   guides?: PriceGuide[];
+  /** previous session close — the 0% reference on the percent axis */
+  prevClose?: number | null;
   height?: number;
 }) {
   const live = useLive();
@@ -132,6 +135,9 @@ export default function PriceChart({
   const [payload, setPayload] = useState<ChartPayload | null>(initial);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unit, setUnit] = useState<"price" | "percent">("price");
+  const prevCloseRef = useRef<number | null>(prevClose);
+  prevCloseRef.current = prevClose;
 
   const box = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -284,6 +290,19 @@ export default function PriceChart({
         }),
       );
 
+    if (prevCloseRef.current) {
+      linesRef.current.push(
+        s.candle.createPriceLine({
+          price: prevCloseRef.current,
+          color: "#5a6675",
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: "前收",
+        }),
+      );
+    }
+
     if (lastTf.current !== payload.resolution) {
       chart.timeScale().fitContent();
       lastTf.current = payload.resolution;
@@ -369,6 +388,35 @@ export default function PriceChart({
     last.close = price;
   }, [live?.tick?.seq, live?.tick?.price, payload, tf]);
 
+  /**
+   * Percent axis: on intraday charts the reference is the previous close (the
+   * number traders quote as "今日升 X%"); on daily and above it is the first bar
+   * on screen, because a 2024 candle measured against today's close is noise.
+   */
+  const base = useMemo(() => {
+    if (!payload) return null;
+    const intraday = /^[0-9]+s?$/.test(payload.resolution);
+    if (intraday && prevCloseRef.current) return prevCloseRef.current;
+    return payload.candles[0]?.close ?? null;
+  }, [payload, prevClose]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const b = base;
+    chart.applyOptions({
+      localization: {
+        priceFormatter: (p: number) => {
+          if (unit === "percent" && b) {
+            const pct = ((p - b) / b) * 100;
+            return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+          }
+          return p >= 100 ? p.toFixed(2) : p.toFixed(3);
+        },
+      },
+    });
+  }, [unit, base]);
+
   const config = useMemo(() => TIMEFRAMES.find((x) => x.id === tf), [tf]);
 
   return (
@@ -387,6 +435,22 @@ export default function PriceChart({
             {t.label}
           </button>
         ))}
+        <span className="ml-1 flex items-center overflow-hidden rounded border border-[var(--color-line)]">
+          <button
+            onClick={() => setUnit("price")}
+            className={`px-1.5 py-0.5 text-[10.5px] ${unit === "price" ? "bg-[var(--color-panel2)] text-white" : "text-[var(--color-dim2)]"}`}
+          >
+            價格
+          </button>
+          <button
+            onClick={() => setUnit("percent")}
+            className={`px-1.5 py-0.5 text-[10.5px] ${unit === "percent" ? "bg-[#1fd67f]/15 text-[#1fd67f]" : "text-[var(--color-dim2)]"}`}
+            title={base ? `相對 ${unit === "percent" ? "前收" : "前收"} 的百分比` : "百分軸"}
+          >
+            %
+          </button>
+        </span>
+
         <span className="ml-auto flex items-center gap-2 text-[10px] text-[var(--color-dim2)]">
           {loading && <span className="animate-pulse text-[#4cc2ff]">載入中…</span>}
           {config?.kind === "ticks" && (

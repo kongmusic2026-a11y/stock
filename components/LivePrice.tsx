@@ -14,7 +14,7 @@ export default function LivePrice({
   initialChangePct: number;
   prevClose: number | null;
 }) {
-  const { tick, status } = useLive();
+  const { tick, status: rawStatus } = useLive();
   const price = tick?.price ?? initialPrice;
   const changePct = tick?.changePct ?? initialChangePct;
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
@@ -28,6 +28,11 @@ export default function LivePrice({
     return () => clearTimeout(t);
   }, [price]);
 
+  // A connected stream is not the same as a fresh trade — after the close the
+  // last tick can be hours old, so say so instead of pretending it is live.
+  const stale = tick?.time ? Date.now() / 1000 - tick.time > 120 : false;
+  const status = stale ? "stale" : rawStatus;
+
   const up = changePct >= 0;
   const liveColor =
     flash === "up" ? "#1fd67f" : flash === "down" ? "#ff4d5e" : up ? "#1fd67f" : "#ff4d5e";
@@ -39,11 +44,23 @@ export default function LivePrice({
           className={`h-1.5 w-1.5 rounded-full ${status === "live" ? "live-dot" : ""}`}
           style={{ background: status === "live" ? "#1fd67f" : "#5a6675" }}
           title={
-            status === "live" ? "即時報價中" : status === "connecting" ? "連線中" : "未連上即時報價"
+            status === "live"
+              ? "即時報價中"
+              : status === "stale"
+                ? "最後成交已超過 2 分鐘（可能已收市）"
+                : status === "connecting"
+                  ? "連線中"
+                  : "未連上即時報價"
           }
         />
         <span className="text-[9.5px] uppercase tracking-wider text-[var(--color-dim2)]">
-          {status === "live" ? "LIVE" : status === "connecting" ? "連線中" : "延遲"}
+          {status === "live"
+            ? "LIVE"
+            : status === "stale"
+              ? "收市"
+              : status === "connecting"
+                ? "連線中"
+                : "延遲"}
         </span>
       </div>
 

@@ -222,6 +222,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                 exchange={a.exchange}
                 initial={chart}
                 guides={guides}
+                prevClose={a.quote.prevClose}
                 height={400}
               />
             ) : (
