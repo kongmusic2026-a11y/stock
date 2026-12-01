@@ -14,12 +14,13 @@ function sign(path: string) {
   const sig = crypto.createHmac("sha1", SECRET!).update(toSign).digest("base64");
   const h: Record<string, string> = {
     "x-app-key": KEY!,
+    "x-app-secret": SECRET!,
     "x-timestamp": ts,
     "x-signature": sig,
     "x-signature-algorithm": "HMAC-SHA1",
     "x-signature-version": "1.0",
     "x-signature-nonce": nonce,
-    "x-version": "v3",
+    "x-version": "v2",
   };
   if (TOKEN) h["x-access-token"] = TOKEN;
   return h;
