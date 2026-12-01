@@ -51,6 +51,20 @@ export default function ScanTable({
   const [q, setQ] = useState("");
   const [onlyBuy, setOnlyBuy] = useState(false);
   const tape = useLiveTape();
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // The pump-fade screen has to know every candidate before it can filter, so
   // load the daily series for the first rows up front instead of waiting for
@@ -248,11 +262,12 @@ export default function ScanTable({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] px-3.5 py-1.5">
         <input
+          ref={searchRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="搜尋代號或公司名…"
+          placeholder="搜尋代號或公司名…  ( / )"
           className="w-40 rounded-md border border-[var(--color-line)] bg-[var(--color-panel2)] px-2.5 py-1.5 text-[12px] text-[var(--color-text)] outline-none placeholder:text-[var(--color-dim2)] focus:border-[var(--color-line2)] sm:w-44"
         />
         <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--color-dim)]">
@@ -360,9 +375,6 @@ export default function ScanTable({
               <th className="px-2 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)]">
                 股票
               </th>
-              <th className="hidden px-1 py-2 text-center text-[11px] font-medium uppercase tracking-wide text-[var(--color-dim2)] lg:table-cell">
-                當日走勢
-              </th>
               <th className="px-2 py-2 text-right">
                 {head("changePct", mode === "premarket" ? "盤前升幅" : "升幅")}
               </th>
@@ -385,7 +397,7 @@ export default function ScanTable({
                 key={r.symbol}
                 className="group border-b border-[var(--line-soft)] transition-colors last:border-0 hover:bg-[var(--color-panel2)]"
               >
-                <td className="px-3.5 py-2.5">
+                <td className="px-3.5 py-1.5">
                   <div className="flex items-center gap-1.5">
                     {isVerifying(r) ? (
                       <span className="num animate-pulse text-[11px] text-[var(--color-info)]">核實中</span>
@@ -404,7 +416,7 @@ export default function ScanTable({
                     )}
                   </div>
                 </td>
-                <td className="px-2 py-2.5">
+                <td className="px-2 py-1.5">
                   <a href={`/stock/${r.symbol}`} className="block min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="num font-semibold text-[var(--color-text)] group-hover:text-[var(--color-info)]">
@@ -420,10 +432,7 @@ export default function ScanTable({
                     </div>
                   </a>
                 </td>
-                <td className="hidden px-1 py-2.5 text-center lg:table-cell">
-                  <RowSpark symbol={r.symbol} exchange={r.exchange} width={64} height={22} livePrice={livePrice(r)} fadeWindow={fadeWindow} minPump={minPump} />
-                </td>
-                <td className="px-2 py-2.5 text-right">
+                <td className="px-2 py-1.5 text-right">
                   <div className="num font-semibold">{money(livePrice(r))}</div>
                   {mode === "premarket" ? (
                     <>
@@ -436,7 +445,7 @@ export default function ScanTable({
                     <Delta value={liveChange(r)} />
                   )}
                 </td>
-                <td className="hidden px-2 py-2.5 text-right sm:table-cell">
+                <td className="hidden px-2 py-1.5 text-right sm:table-cell">
                   <span
                     className={`num ${
                       (r.perfWeek ?? 0) > 15
@@ -449,7 +458,7 @@ export default function ScanTable({
                     {r.perfWeek === null ? "—" : `${r.perfWeek >= 0 ? "+" : ""}${r.perfWeek.toFixed(0)}%`}
                   </span>
                 </td>
-                <td className="px-2 py-2.5 text-right">
+                <td className="px-2 py-1.5 text-right">
                   <span
                     className={`num ${
                       livePullback(r) === null
@@ -464,7 +473,7 @@ export default function ScanTable({
                     {livePullback(r) === null ? "—" : `-${(livePullback(r) as number).toFixed(1)}%`}
                   </span>
                 </td>
-                <td className="px-2 py-2.5 text-right">
+                <td className="px-2 py-1.5 text-right">
                   <span
                     className={`num font-medium ${
                       (r.rvol ?? 0) >= 3
@@ -477,15 +486,15 @@ export default function ScanTable({
                     {r.rvol ? `${r.rvol.toFixed(1)}×` : "—"}
                   </span>
                 </td>
-                <td className="hidden px-2 py-2.5 text-right sm:table-cell">
+                <td className="hidden px-2 py-1.5 text-right sm:table-cell">
                   <span className="num text-[var(--color-dim)]">{compact(r.volume)}</span>
                 </td>
-                <td className="hidden px-2 py-2.5 text-right lg:table-cell">
+                <td className="hidden px-2 py-1.5 text-right lg:table-cell">
                   <span className="num text-[var(--color-dim)]">
                     {compact(r.floatShares ?? r.totalShares)}
                   </span>
                 </td>
-                <td className="hidden px-2 py-2.5 text-right lg:table-cell">
+                <td className="hidden px-2 py-1.5 text-right lg:table-cell">
                   <span
                     className={`num ${
                       (r.atrPct ?? 0) > 10 ? "text-[var(--color-down)]" : "text-[var(--color-dim)]"
@@ -494,24 +503,35 @@ export default function ScanTable({
                     {r.atrPct ? `${num(r.atrPct, 1)}%` : "—"}
                   </span>
                 </td>
-                <td className="hidden px-2 py-2.5 text-right xl:table-cell">
+                <td className="hidden px-2 py-1.5 text-right xl:table-cell">
                   <Delta value={r.premarketChangePct} dp={1} />
                 </td>
-                <td className="px-2 py-2.5">
+                <td className="px-2 py-1.5">
                   <RiskPips risk={r.quick.risk} />
                 </td>
-                <td className="px-3.5 py-2.5 text-right">
-                  <div className="flex flex-col items-end gap-1">
-                    {isVerifying(r) ? (
-                      <span className="rounded-md bg-[var(--color-panel2)] px-1.5 py-0.5 text-[11px] text-[var(--color-dim2)]">
-                        核實中
+                <td className="py-1.5 pl-1 pr-3">
+                  <div className="flex items-center justify-end gap-2.5">
+                    <RowSpark
+                      symbol={r.symbol}
+                      exchange={r.exchange}
+                      width={52}
+                      height={18}
+                      livePrice={livePrice(r)}
+                      fadeWindow={fadeWindow}
+                      minPump={minPump}
+                    />
+                    <div className="flex w-[72px] shrink-0 flex-col items-end gap-0.5">
+                      {isVerifying(r) ? (
+                        <span className="rounded bg-[var(--color-panel2)] px-1.5 py-0.5 text-[10.5px] text-[var(--color-dim2)]">
+                          核實中
+                        </span>
+                      ) : (
+                        <VerdictBadge verdict={finalVerdict(r)} />
+                      )}
+                      <span className="truncate text-[9.5px] text-[var(--color-dim2)]">
+                        {isVerifying(r) ? "拉 K 線…" : SETUP_LABEL[finalSetup(r)] ?? finalSetup(r)}
                       </span>
-                    ) : (
-                      <VerdictBadge verdict={finalVerdict(r)} />
-                    )}
-                    <span className="text-[10px] text-[var(--color-dim2)]">
-                      {isVerifying(r) ? "拉 5 分鐘 K 線…" : SETUP_LABEL[finalSetup(r)] ?? finalSetup(r)}
-                    </span>
+                    </div>
                   </div>
                 </td>
               </tr>

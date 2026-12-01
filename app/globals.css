@@ -40,6 +40,8 @@
   --panel-trans: color-mix(in srgb, var(--panel) 85%, transparent);
   --dim-trans: color-mix(in srgb, var(--dim2) 70%, transparent);
   --webull-line: color-mix(in srgb, var(--webull) 35%, transparent);
+  --row-alt: rgba(255, 255, 255, 0.014);
+  --row-hover: rgba(255, 255, 255, 0.04);
   --brand-2: #0f8a52;
   --webull: #2b6cff;
   --webull-weak: rgba(43, 108, 255, 0.12);
@@ -72,6 +74,8 @@
   --vol-up: rgba(7, 146, 90, 0.4);
   --vol-down: rgba(216, 31, 54, 0.35);
   --crosshair: #8b96a8;
+  --row-alt: rgba(15, 23, 42, 0.018);
+  --row-hover: rgba(15, 23, 42, 0.045);
   --brand-2: #0b7a49;
   --webull: #1d4ed8;
   --webull-weak: rgba(29, 78, 216, 0.1);

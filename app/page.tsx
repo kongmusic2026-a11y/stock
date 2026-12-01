@@ -27,7 +27,7 @@ function PresetTabs({
         <a
           key={p.id}
           href={`/?preset=${p.id}`}
-          className={`rounded-lg border px-3 py-1.5 text-[12.5px] transition-colors ${
+          className={`rounded border px-2.5 py-1 font-mono text-[11.5px] tracking-wide transition-colors ${
             p.id === active
               ? "font-medium"
               : "border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-dim)] hover:border-[var(--color-line2)] hover:text-[var(--color-text)]"
@@ -145,15 +145,38 @@ export default async function HomePage({
               {data.rows.filter((r) => (r.rvol ?? 0) >= 3).length}
             </span>
           </span>
-          <span className="ml-auto flex items-center gap-3 text-[11px] text-[var(--color-dim2)]">
-            <AutoRefresh enabled={data.clock.status === "open"} intervalMs={60000} />
-            <span>
-              資料：TradingView 篩選器 ·{" "}
-              {new Date().toLocaleTimeString("zh-HK", { hour12: false })}
-            </span>
+          <span className="ml-auto text-[11px] text-[var(--color-dim2)]">
+            資料：TradingView 篩選器 ·{" "}
+            {new Date().toLocaleTimeString("zh-HK", { hour12: false })}
           </span>
         </div>
       </section>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-[var(--color-line)] bg-[var(--color-panel)] px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-wider text-[var(--color-dim2)]">
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-up)]" />
+          TV SCREENER
+        </span>
+        <span className="text-[var(--color-line2)]">│</span>
+        <span>
+          UNIVERSE <span className="text-[var(--color-text)]">{data.rows.length}</span>
+        </span>
+        <span className="text-[var(--color-line2)]">│</span>
+        <span>
+          SESSION <span className="text-[var(--color-text)]">{data.clock.label}</span>
+        </span>
+        <span className="text-[var(--color-line2)]">│</span>
+        <span>
+          PRESET <span className="text-[var(--color-text)]">{data.preset.label}</span>
+        </span>
+        <span className="text-[var(--color-line2)]">│</span>
+        <span>
+          REFRESH <span className="text-[var(--color-text)]">{data.clock.status === "open" ? "60s" : "手動"}</span>
+        </span>
+        <span className="ml-auto">
+          <AutoRefresh enabled={data.clock.status === "open"} intervalMs={60000} />
+        </span>
+      </div>
 
       <SessionBar />
 
