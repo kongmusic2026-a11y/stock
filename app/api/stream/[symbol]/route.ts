@@ -145,7 +145,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
             low: v.low_price ?? null,
             open: v.open_price ?? null,
             prevClose: v.prev_close_price ?? null,
-            time: v.lp_time ?? Math.floor(Date.now() / 1000),
+            // A stale lp keeps its old timestamp, which painted pre-market ticks
+            // on yesterday's axis. Synthetic mid ticks are always "now".
+            time: v.lp !== undefined && v.lp !== null ? (v.lp_time ?? Math.floor(Date.now() / 1000)) : Math.floor(Date.now() / 1000),
           });
         }
       });
