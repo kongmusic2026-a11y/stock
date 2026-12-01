@@ -67,6 +67,20 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: "news",
+    label: "炒消息",
+    hint: "成交異動 + 日內急升，多數係消息／數據驅動 — 點入去即見新聞同催化劑",
+    scoreMode: "session",
+    options: {
+      minChangePct: 6,
+      minVolume: 2_000_000,
+      minVolatility: 5,
+      minPrice: 1,
+      sortBy: "volume",
+      limit: 120,
+    },
+  },
+  {
     id: "pumpfade",
     label: "暴升回吐",
     hint: "本週極高波動、曾單日暴升但已回吐 — 專門捉「升 100% 然後返原點」的陷阱",

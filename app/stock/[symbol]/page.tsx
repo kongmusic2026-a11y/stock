@@ -386,7 +386,15 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </h2>
           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">
             {[
-              ["前收", money(a.quote.prevClose)],
+              [
+                "前收",
+                money(a.quote.prevClose) +
+                  (a.quote.premarketChangePct != null
+                    ? `（盤前 ${a.quote.premarketChangePct > 0 ? "+" : ""}${a.quote.premarketChangePct.toFixed(1)}%${
+                        a.quote.premarketVolume ? ` · ${compact(a.quote.premarketVolume)}` : ""
+                      }）`
+                    : ""),
+              ],
               ["開盤", money(a.quote.open)],
               ["今日高", money(a.quote.dayHigh ?? m.hod)],
               ["今日低", money(a.quote.dayLow ?? m.lod)],

@@ -108,7 +108,7 @@ export default function ScanTable({
   const [settled, setSettled] = useState(false);
   const [fadeWindow, setFadeWindow] = useState(3);
   const [minPump, setMinPump] = useState(80);
-  const [onlyMatched, setOnlyMatched] = useState(true);
+  const [onlyMatched, setOnlyMatched] = useState(false);
   const [viewMode, setViewMode] = useState<"table" | "matrix">("table");
   const sparkV = useSyncExternalStore(subscribeSpark, getSparkVersion, getSparkVersion);
 
@@ -327,6 +327,16 @@ export default function ScanTable({
                 <RowSpark symbol={r.symbol} exchange={r.exchange} width={52} height={18} livePrice={livePrice(r)} fadeWindow={fadeWindow} minPump={minPump} />
                 <span className="rounded bg-[var(--color-panel2)] px-1 py-0.5 text-[9px] uppercase text-[var(--color-dim2)]">
                   {r.exchange === "AMEX" ? "NYSE A" : r.exchange}
+                </span>
+                <span className="num text-[10px] text-[var(--color-dim2)]">
+                  盤前{" "}
+                  <span className="text-[var(--color-text)]">
+                    {r.premarketChangePct != null
+                      ? `${r.premarketChangePct > 0 ? "+" : ""}${r.premarketChangePct.toFixed(1)}%`
+                      : session === "pre" && r.changePct != null
+                        ? `${r.changePct > 0 ? "+" : ""}${r.changePct.toFixed(1)}%`
+                        : "—"}
+                  </span>
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
