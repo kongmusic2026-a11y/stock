@@ -124,9 +124,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
           const v = payload?.v ?? {};
           if (v.lp === undefined && v.bid === undefined && v.ask === undefined) continue;
 
+          // Before the bell TradingView quotes bid/ask only; the mid is the
+          // best live price we have, and the chart needs *something* to draw.
+          const mid =
+            v.bid !== undefined && v.ask !== undefined && v.bid > 0 && v.ask > 0
+              ? (v.bid + v.ask) / 2
+              : null;
+          const livePrice = v.lp ?? mid;
+
           send("tick", {
             symbol: payload?.n ?? full,
-            price: v.lp ?? null,
+            price: livePrice,
+            synthetic: v.lp === undefined || v.lp === null,
             change: v.ch ?? null,
             changePct: v.chp ?? null,
             volume: v.volume ?? null,
