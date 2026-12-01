@@ -199,7 +199,7 @@ export default async function HomePage({
       </div>
 
       <LiveTapeProvider
-        symbols={data.rows.slice(0, 8).map((r) => `${r.exchange}:${r.symbol}`)}
+        symbols={data.rows.slice(0, 20).map((r) => `${r.exchange}:${r.symbol}`)}
       >
         <ScanTable
           rows={data.rows}

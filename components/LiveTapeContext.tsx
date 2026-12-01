@@ -6,6 +6,11 @@ export interface TapeQuote {
   price: number;
   changePct: number | null;
   volume: number | null;
+  /** pre/post-market the feed only quotes bid/ask, not a last trade */
+  bid: number | null;
+  ask: number | null;
+  /** epoch seconds of the last frame, to tell live from stale */
+  at: number;
 }
 
 const TapeCtx = createContext<Record<string, TapeQuote>>({});
@@ -43,13 +48,26 @@ export function LiveTapeProvider({
             price: number | null;
             changePct: number | null;
             volume: number | null;
+            bid: number | null;
+            ask: number | null;
+            time: number | null;
           };
-          if (t.price === null) return;
+          if (t.price === null && (t.bid === null || t.ask === null)) return;
           const bare = t.symbol.includes(":") ? t.symbol.split(":")[1] : t.symbol;
-          setQuotes((prev) => ({
-            ...prev,
-            [bare]: { price: t.price as number, changePct: t.changePct, volume: t.volume },
-          }));
+          setQuotes((prev) => {
+            const old = prev[bare];
+            return {
+              ...prev,
+              [bare]: {
+                price: t.price ?? old?.price ?? 0,
+                changePct: t.changePct ?? old?.changePct ?? null,
+                volume: t.volume ?? old?.volume ?? null,
+                bid: t.bid ?? old?.bid ?? null,
+                ask: t.ask ?? old?.ask ?? null,
+                at: t.time ?? old?.at ?? 0,
+              },
+            };
+          });
         } catch {
           /* malformed frame */
         }

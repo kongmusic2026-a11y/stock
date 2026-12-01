@@ -33,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
         .split(",")
         .map((s) => s.trim().toUpperCase())
         .filter(Boolean)
-        .slice(0, 12)
+        .slice(0, 20)
     : [`${exchange}:${symbol.toUpperCase()}`];
   const full = list[0];
 

@@ -85,9 +85,18 @@ export default function ScanTable({
   }, [pumpFade, rows]);
 
   /** Streaming price wins over the snapshot for display purposes only. */
-  const livePrice = (r: ScanRow) => tape[r.symbol]?.price ?? r.price;
-  const liveChange = (r: ScanRow) =>
-    tape[r.symbol]?.changePct ?? (mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct);
+  const liveMidPrice = (r: ScanRow): number | null => {
+    const t = tape[r.symbol];
+    if (!t) return null;
+    if (t.bid && t.ask && t.bid > 0 && t.ask > 0) return (t.bid + t.ask) / 2;
+    return t.price > 0 ? t.price : null;
+  };
+  const livePrice = (r: ScanRow) => liveMidPrice(r) ?? tape[r.symbol]?.price ?? r.price;
+  const liveChange = (r: ScanRow) => {
+    const mid = liveMidPrice(r);
+    if (mid !== null && r.prevClose && r.prevClose > 0) return ((mid - r.prevClose) / r.prevClose) * 100;
+    return tape[r.symbol]?.changePct ?? (mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct);
+  };
   const livePullback = (r: ScanRow) =>
     r.dayHigh && r.dayHigh > 0 ? ((r.dayHigh - livePrice(r)) / r.dayHigh) * 100 : r.pullbackPct;
 
@@ -111,6 +120,12 @@ export default function ScanTable({
   const [onlyMatched, setOnlyMatched] = useState(false);
   const [viewMode, setViewMode] = useState<"table" | "matrix">("table");
   const sparkV = useSyncExternalStore(subscribeSpark, getSparkVersion, getSparkVersion);
+
+  const premarketLive = (r: ScanRow) => {
+    const mid = liveMidPrice(r);
+    if (mid === null || !r.prevClose || r.prevClose <= 0) return null;
+    return ((mid - r.prevClose) / r.prevClose) * 100;
+  };
 
   const matchesFade = (r: ScanRow) =>
     Boolean(
@@ -545,9 +560,10 @@ export default function ScanTable({
                   <div className="flex flex-col items-end leading-tight">
                     <Delta
                       value={
+                        // live tape first — that is the only genuinely ticking
+                        // number; then the vendor snapshot
+                        premarketLive(r) ??
                         r.premarketChangePct ??
-                        // Before the bell the vendor row is just "price vs
-                        // previous close", i.e. the pre-market gap itself.
                         (session === "pre" ? r.changePct : null)
                       }
                       dp={1}
