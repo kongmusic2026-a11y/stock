@@ -222,24 +222,16 @@ export default function PriceChart({
       priceLineStyle: LineStyle.Dotted,
     });
     // Futu-style split: price on top, volume in its own pane underneath.
-    const vol = chart.addSeries(
-      HistogramSeries,
-      {
-        priceFormat: { type: "volume" },
-        lastValueVisible: false,
-        priceLineVisible: false,
-      },
-      1,
-    );
-    try {
-      const panes = chart.panes();
-      panes[0]?.setStretchFactor(4);
-      panes[1]?.setStretchFactor(1);
-      // hide the volume pane's price scale — it is just "how many shares"
-      chart.priceScale("right", 1).applyOptions({ visible: false });
-    } catch {
-      /* panes API unavailable */
-    }
+    // Volume is drawn as an overlay inside the price pane. A real second pane
+    // (paneIndex 1) works visually but this library version throws
+    // "Value is null" from its model on every render, so the overlay wins.
+    const vol = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      lastValueVisible: false,
+      priceLineVisible: false,
+      priceScaleId: "vol",
+    });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 }, visible: false });
 
     const mkLine = (color: string, width: 1 | 2) =>
       chart.addSeries(LineSeries, {
@@ -303,9 +295,10 @@ export default function PriceChart({
     });
     // Volume only makes sense on intraday bars; on monthly data it squashes the
     // price scale into a negative range.
-    // volume lives in its own pane now, so the price pane needs no bottom margin
     s.vol.applyOptions({ visible: intraday });
-    chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: 0.04 } });
+    chart.priceScale("right").applyOptions({
+      scaleMargins: intraday ? { top: 0.08, bottom: 0.24 } : { top: 0.06, bottom: 0.06 },
+    });
     s.candle.setData(
       payload.candles.map((c) => ({
         time: c.time as UTCTimestamp,
