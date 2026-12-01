@@ -6,6 +6,7 @@ import { getIntradayCandles } from "@/lib/market/intraday";
 import { formatEt } from "@/lib/market/clock";
 import { buildChartPayload } from "@/lib/analysis/chart";
 import PriceChart from "@/components/PriceChart";
+import TickTape from "@/components/TickTape";
 import TradePlanCard from "@/components/TradePlanCard";
 import RiskPanel from "@/components/RiskPanel";
 import StockActions from "@/components/StockActions";
@@ -217,6 +218,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               </div>
             </div>
             {chart ? (
+              <div className="flex">
+              <div className="min-w-0 flex-1">
               <PriceChart
                 symbol={a.symbol}
                 exchange={a.exchange}
@@ -225,6 +228,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                 prevClose={a.quote.prevClose}
                 height={400}
               />
+              </div>
+              <TickTape />
+              </div>
             ) : (
               <div className="flex h-[300px] flex-col items-center justify-center gap-2 px-6 text-center">
                 <p className="text-[13px] text-[var(--color-dim)]">K 線圖暫時無法載入</p>
