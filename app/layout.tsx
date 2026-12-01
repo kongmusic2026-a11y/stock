@@ -3,6 +3,8 @@ import "./globals.css";
 import MarketStatusPill from "@/components/MarketStatusPill";
 import NavLinks from "@/components/NavLinks";
 import SymbolSearch from "@/components/SymbolSearch";
+import ThemeToggle from "@/components/ThemeToggle";
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 export const metadata: Metadata = {
   title: "DIP RADAR · 美股強勢股回調雷達",
@@ -12,12 +14,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-Hant">
+    <html lang="zh-Hant" data-theme="dark" suppressHydrationWarning>
       <body className="min-h-screen antialiased">
-        <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[#07090d]/85 backdrop-blur-md">
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("dip-radar-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
+          }}
+        />
+        <ThemeProvider>
+        <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[var(--color-ink)] backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-3 sm:px-4">
             <a href="/" className="flex shrink-0 items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-[#1fd67f] to-[#0f8a52] text-[13px] font-black text-black">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-[var(--color-up)] to-[var(--brand-2)] text-[13px] font-black text-black">
                 ▲
               </span>
               <span className="whitespace-nowrap text-[15px] font-bold tracking-tight">
@@ -31,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="hidden sm:block">
                 <SymbolSearch />
               </div>
+              <ThemeToggle />
               <MarketStatusPill />
             </div>
           </div>
@@ -48,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             安裝設定
           </a>
         </footer>
+        </ThemeProvider>
       </body>
     </html>
   );

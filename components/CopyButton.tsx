@@ -15,7 +15,7 @@ export default function CopyButton({ text, label = "複製 SQL" }: { text: strin
           setDone(false);
         }
       }}
-      className="rounded-md border border-[var(--color-line2)] px-2.5 py-1 text-[11px] text-[var(--color-dim)] transition-colors hover:text-white"
+      className="rounded-md border border-[var(--color-line2)] px-2.5 py-1 text-[11px] text-[var(--color-dim)] transition-colors hover:text-[var(--color-text)]"
     >
       {done ? "✓ 已複製" : label}
     </button>

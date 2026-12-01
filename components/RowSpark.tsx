@@ -156,25 +156,26 @@ export function RowSpark({
   }
 
   const up = ready ? closes[closes.length - 1] >= (data?.open ?? closes[0]) : true;
-  const color = up ? "#1fd67f" : "#ff4d5e";
+  const strokeClass = up ? "stroke-[var(--color-up)]" : "stroke-[var(--color-down)]";
+  const fillClass = up ? "fill-[var(--color-up)]" : "fill-[var(--color-down)]";
 
   return (
     <span ref={ref} className="inline-flex flex-col items-center" style={{ width }}>
       {ready ? (
         <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-          <path d={area} fill={color} opacity="0.12" />
-          <path d={path} fill="none" stroke={color} strokeWidth="1.4" strokeLinejoin="round" />
+          <path d={area} className={fillClass} opacity="0.12" />
+          <path d={path} fill="none" className={strokeClass} strokeWidth="1.4" strokeLinejoin="round" />
         </svg>
       ) : (
         <span
-          className={`block h-[2px] w-full rounded ${state === "loading" ? "animate-pulse bg-[#1c2431]" : "bg-[#161d28]"}`}
+          className={`block h-[2px] w-full rounded ${state === "loading" ? "animate-pulse bg-[var(--color-line)]" : "bg-[var(--color-panel2)]"}`}
           style={{ marginTop: height / 2 }}
         />
       )}
 
       {showFade && fade && (
         <span
-          className="num mt-0.5 whitespace-nowrap rounded bg-[#ff4d5e]/12 px-1 text-[9px] leading-[13px] text-[#ff8a95]"
+          className="num mt-0.5 whitespace-nowrap rounded bg-[var(--down-weak)] px-1 text-[9px] leading-[13px] text-[var(--down-soft)]"
           title={`${fade.daysAgo} 個交易日前低位起計曾升 ${fade.pumpPct.toFixed(0)}%，現已回吐 ${fade.retracePct.toFixed(0)}% —— 暴升回吐，唔好接`}
         >
           {fade.daysAgo}日↑{fade.pumpPct.toFixed(0)}%↓{fade.retracePct.toFixed(0)}%

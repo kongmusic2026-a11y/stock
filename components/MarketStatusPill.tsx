@@ -12,10 +12,10 @@ interface ClockPayload {
 }
 
 const TONE: Record<ClockPayload["status"], { dot: string; text: string }> = {
-  open: { dot: "bg-[#1fd67f]", text: "text-[#1fd67f]" },
-  pre: { dot: "bg-[#4cc2ff]", text: "text-[#4cc2ff]" },
-  post: { dot: "bg-[#f5a524]", text: "text-[#f5a524]" },
-  closed: { dot: "bg-[#5a6675]", text: "text-[var(--color-dim)]" },
+  open: { dot: "bg-[var(--color-up)]", text: "text-[var(--color-up)]" },
+  pre: { dot: "bg-[var(--color-info)]", text: "text-[var(--color-info)]" },
+  post: { dot: "bg-[var(--color-warn)]", text: "text-[var(--color-warn)]" },
+  closed: { dot: "bg-[var(--color-dim2)]", text: "text-[var(--color-dim)]" },
 };
 
 export default function MarketStatusPill() {

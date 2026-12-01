@@ -91,8 +91,8 @@ export default function StockActions({
         disabled={busy}
         className={`rounded-lg border px-3 py-1.5 text-[12.5px] font-medium transition-colors disabled:opacity-50 ${
           saved
-            ? "border-[#f5a524]/40 bg-[#f5a524]/10 text-[#f5a524]"
-            : "border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-dim)] hover:border-[var(--color-line2)] hover:text-white"
+            ? "border-[var(--warn-line)] bg-[var(--warn-weak)] text-[var(--color-warn)]"
+            : "border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-dim)] hover:border-[var(--color-line2)] hover:text-[var(--color-text)]"
         }`}
       >
         {busy ? "處理中…" : saved ? "★ 已在我的觀察名單" : "☆ 加入觀察名單"}
@@ -100,7 +100,7 @@ export default function StockActions({
 
       <a
         href={`/journal?symbol=${symbol}&entry=${entry ?? ""}&stop=${stop ?? ""}&score=${score}&verdict=${verdict}`}
-        className="rounded-lg border border-[var(--color-line)] bg-[var(--color-panel)] px-3 py-1.5 text-[12.5px] text-[var(--color-dim)] transition-colors hover:border-[var(--color-line2)] hover:text-white"
+        className="rounded-lg border border-[var(--color-line)] bg-[var(--color-panel)] px-3 py-1.5 text-[12.5px] text-[var(--color-dim)] transition-colors hover:border-[var(--color-line2)] hover:text-[var(--color-text)]"
       >
         ＋ 記錄這筆交易
       </a>
@@ -109,7 +109,7 @@ export default function StockActions({
         href={webullUrl}
         target="_blank"
         rel="noreferrer noopener"
-        className="rounded-lg border border-[#2b6cff]/35 bg-[#2b6cff]/10 px-3 py-1.5 text-[12.5px] font-medium text-[#7ea6ff] transition-colors hover:bg-[#2b6cff]/20"
+        className="rounded-lg border border-[var(--webull-line)] bg-[var(--webull-weak)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--webull)] transition-colors hover:bg-[var(--webull-weak)]"
       >
         Webull ↗
       </a>

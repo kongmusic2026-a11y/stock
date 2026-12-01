@@ -15,13 +15,21 @@ import {
 } from "lightweight-charts";
 import type { ChartPayload, ChartBar } from "@/lib/analysis/chart";
 import { useLive } from "@/components/LiveContext";
+import { useTheme, cssColor } from "@/components/ThemeProvider";
 
 export interface PriceGuide {
   price: number;
-  color: string;
+  kind: "entry" | "stop" | "target";
   title: string;
   dashed?: boolean;
 }
+
+const guideColor = (kind: PriceGuide["kind"]) =>
+  kind === "entry"
+    ? cssColor("--color-info", "#4cc2ff")
+    : kind === "stop"
+      ? cssColor("--color-down", "#ff4d5e")
+      : cssColor("--color-up", "#1fd67f");
 
 type Kind = "ticks" | "remote";
 
@@ -72,7 +80,7 @@ function buildFromTicks(
   const volume = bars.map(({ time, v, close, open }) => ({
     time,
     value: v,
-    color: close >= open ? "rgba(31,214,127,0.35)" : "rgba(255,77,94,0.32)",
+    up: close >= open,
   }));
 
   // running VWAP over the whole tick window
@@ -143,6 +151,7 @@ export default function PriceChart({
   height?: number;
 }) {
   const live = useLive();
+  const { theme } = useTheme();
   const [tf, setTf] = useState(() => initial?.resolution === "5" ? "5m" : "5m");
   const [payload, setPayload] = useState<ChartPayload | null>(initial);
   const [loading, setLoading] = useState(false);
@@ -184,18 +193,21 @@ export default function PriceChart({
       height,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#7b8899",
+        textColor: cssColor("--color-dim", "#7b8899"),
         fontSize: 11,
         fontFamily: "ui-monospace, SF Mono, Menlo, monospace",
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.035)" },
-        horzLines: { color: "rgba(255,255,255,0.035)" },
+        vertLines: { color: cssColor("--grid-line", "rgba(255,255,255,0.035)") },
+        horzLines: { color: cssColor("--grid-line", "rgba(255,255,255,0.035)") },
       },
-      rightPriceScale: { borderColor: "#1c2431", scaleMargins: { top: 0.08, bottom: 0.24 } },
+      rightPriceScale: {
+        borderColor: cssColor("--color-line", "#1c2431"),
+        scaleMargins: { top: 0.08, bottom: 0.24 },
+      },
       timeScale: {
-        borderColor: "#1c2431",
+        borderColor: cssColor("--color-line", "#1c2431"),
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 3,
@@ -203,8 +215,18 @@ export default function PriceChart({
       },
       crosshair: {
         mode: 0,
-        vertLine: { color: "#3a4a60", width: 1, style: LineStyle.Dashed, labelBackgroundColor: "#1c2431" },
-        horzLine: { color: "#3a4a60", width: 1, style: LineStyle.Dashed, labelBackgroundColor: "#1c2431" },
+        vertLine: {
+          color: cssColor("--crosshair", "#3a4a60"),
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: cssColor("--line2", "#1c2431"),
+        },
+        horzLine: {
+          color: cssColor("--crosshair", "#3a4a60"),
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: cssColor("--line2", "#1c2431"),
+        },
       },
       localization: {
         priceFormatter: (p: number) => (p >= 100 ? p.toFixed(2) : p.toFixed(3)),
@@ -212,13 +234,13 @@ export default function PriceChart({
     });
 
     const candle = chart.addSeries(CandlestickSeries, {
-      upColor: "#1fd67f",
-      downColor: "#ff4d5e",
+      upColor: cssColor("--color-up", "#1fd67f"),
+      downColor: cssColor("--color-down", "#ff4d5e"),
       borderVisible: false,
-      wickUpColor: "#1fd67f",
-      wickDownColor: "#ff4d5e",
+      wickUpColor: cssColor("--color-up", "#1fd67f"),
+      wickDownColor: cssColor("--color-down", "#ff4d5e"),
       priceLineVisible: true,
-      priceLineColor: "#4cc2ff",
+      priceLineColor: cssColor("--color-info", "#4cc2ff"),
       priceLineStyle: LineStyle.Dotted,
     });
     // Futu-style split: price on top, volume in its own pane underneath.
@@ -242,13 +264,14 @@ export default function PriceChart({
         crosshairMarkerVisible: false,
       });
 
+    lastTf.current = "";
     seriesRef.current = {
       candle,
       vol,
-      vwap: mkLine("#f5a524", 2),
-      ma5: mkLine("#e6edf5", 1),
-      ma10: mkLine("#4cc2ff", 1),
-      ma20: mkLine("#b06cff", 1),
+      vwap: mkLine(cssColor("--color-warn", "#f5a524"), 2),
+      ma5: mkLine(cssColor("--color-text", "#e6edf5"), 1),
+      ma10: mkLine(cssColor("--color-info", "#4cc2ff"), 1),
+      ma20: mkLine(cssColor("--ma20", "#b06cff"), 1),
     };
     chartRef.current = chart;
 
@@ -280,7 +303,8 @@ export default function PriceChart({
       seriesRef.current = null;
       linesRef.current = [];
     };
-  }, [height]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [height, theme]);
 
   /* ── paint data ────────────────────────────────────────────── */
   useEffect(() => {
@@ -308,8 +332,14 @@ export default function PriceChart({
         close: c.close,
       })),
     );
+    const volUp = cssColor("--vol-up", "rgba(31,214,127,0.35)");
+    const volDown = cssColor("--vol-down", "rgba(255,77,94,0.32)");
     s.vol.setData(
-      payload.volume.map((v) => ({ time: v.time as UTCTimestamp, value: v.value, color: v.color })),
+      payload.volume.map((v) => ({
+        time: v.time as UTCTimestamp,
+        value: v.value,
+        color: v.up ? volUp : volDown,
+      })),
     );
     s.vwap.setData(payload.vwap.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
     s.ma5.setData(payload.ma5.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
@@ -328,7 +358,7 @@ export default function PriceChart({
       .map((g) =>
         s.candle.createPriceLine({
           price: g.price,
-          color: g.color,
+          color: guideColor(g.kind),
           lineWidth: 1,
           lineStyle: g.dashed === false ? LineStyle.Solid : LineStyle.Dashed,
           axisLabelVisible: true,
@@ -354,7 +384,7 @@ export default function PriceChart({
       lastTf.current = payload.resolution;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload, guides]);
+  }, [payload, guides, theme]);
 
   /* ── accumulate ticks (always, so switching to 1s is instant) ── */
   useEffect(() => {
@@ -474,7 +504,7 @@ export default function PriceChart({
             onClick={() => setTf(t.id)}
             className={`rounded px-1.5 py-0.5 text-[11px] transition-colors ${
               tf === t.id
-                ? "bg-[#1fd67f]/15 text-[#1fd67f]"
+                ? "bg-[var(--accent-weak)] text-[var(--color-up)]"
                 : "text-[var(--color-dim2)] hover:text-[var(--color-dim)]"
             }`}
           >
@@ -484,13 +514,13 @@ export default function PriceChart({
         <span className="ml-1 flex items-center overflow-hidden rounded border border-[var(--color-line)]">
           <button
             onClick={() => setUnit("price")}
-            className={`px-1.5 py-0.5 text-[10.5px] ${unit === "price" ? "bg-[var(--color-panel2)] text-white" : "text-[var(--color-dim2)]"}`}
+            className={`px-1.5 py-0.5 text-[10.5px] ${unit === "price" ? "bg-[var(--color-panel2)] text-[var(--color-text)]" : "text-[var(--color-dim2)]"}`}
           >
             價格
           </button>
           <button
             onClick={() => setUnit("percent")}
-            className={`px-1.5 py-0.5 text-[10.5px] ${unit === "percent" ? "bg-[#1fd67f]/15 text-[#1fd67f]" : "text-[var(--color-dim2)]"}`}
+            className={`px-1.5 py-0.5 text-[10.5px] ${unit === "percent" ? "bg-[var(--accent-weak)] text-[var(--color-up)]" : "text-[var(--color-dim2)]"}`}
             title={
               /D|W|M/.test(payload?.resolution ?? "")
                 ? "百分軸：日線以上以畫面第一根 K 線為基準（十字讀數則顯示該根自身升跌）"
@@ -513,7 +543,7 @@ export default function PriceChart({
         <div ref={box} className="w-full" />
 
         {/* Futu-style read-out: OHLC + change on one line, MAs on the next */}
-        <div className="pointer-events-none absolute left-2 top-1 z-10 space-y-0.5 rounded bg-[#07090d]/55 px-1.5 py-1 text-[10px] leading-[15px] backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-2 top-1 z-10 space-y-0.5 rounded border border-[var(--line-soft)] bg-[var(--panel-trans)] px-1.5 py-1 text-[10px] leading-[15px] backdrop-blur-sm">
           {(() => {
             const p = payload;
             const last = p?.candles[p.candles.length - 1];

@@ -71,7 +71,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         <p className="mt-2 text-[13px] text-[var(--color-dim)]">
           取不到這隻股票的行情 — 請確認代號是否正確（美股代號，例：SOFI、AAPL、SPY）。
         </p>
-        <a href="/" className="mt-4 inline-block text-[12.5px] text-[#4cc2ff] hover:underline">
+        <a href="/" className="mt-4 inline-block text-[12.5px] text-[var(--color-info)] hover:underline">
           ← 返回掃描
         </a>
       </div>
@@ -96,9 +96,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   const guides =
     a.plan && chart
       ? [
-          { price: a.plan.entryLow, color: "#4cc2ff", title: "入場" },
-          { price: a.plan.stop, color: "#ff4d5e", title: "止損" },
-          { price: a.plan.target1, color: "#1fd67f", title: "T1" },
+          { price: a.plan.entryLow, kind: "entry" as const, title: "入場" },
+          { price: a.plan.stop, kind: "stop" as const, title: "止損" },
+          { price: a.plan.target1, kind: "target" as const, title: "T1" },
         ]
       : [];
 
@@ -111,7 +111,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="num text-[26px] font-bold leading-none tracking-tight">{a.symbol}</h1>
-              <span className="rounded bg-[#161d28] px-1.5 py-0.5 text-[10px] uppercase text-[var(--color-dim2)]">
+              <span className="rounded bg-[var(--color-panel2)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--color-dim2)]">
                 {a.exchange}
               </span>
               <VerdictBadge verdict={a.verdict} size="md" />
@@ -194,7 +194,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
 
       {/* ── data quality ───────────────────────────────────────── */}
       {(!a.meta.hasIntraday || a.confidence === "low") && (
-        <div className="rounded-lg border border-[#f5a524]/30 bg-[#f5a524]/[0.07] px-4 py-2.5 text-[11.5px] leading-relaxed text-[#f5a524]">
+        <div className="rounded-lg border border-[var(--warn-line)] bg-[var(--color-warn)]/[0.07] px-4 py-2.5 text-[11.5px] leading-relaxed text-[var(--color-warn)]">
           行情深度不足：5 分鐘 K 線（成交量收縮、均線排列、高低點結構）暫時取不到，
           本次評分只用了報價快照。價格與升幅、VWAP、距高點仍然有效，
           但「回調質量」一項會偏保守 — 落單前請自行在 Webull 圖表確認。
@@ -251,7 +251,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                 ["日內振幅", m.dayRangePct !== null ? `${num(m.dayRangePct, 1)}%` : "—"],
                 ["5分 RSI", m.rsi5m ? num(m.rsi5m, 0) : "—"],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-md bg-[#0a0e14] px-2.5 py-2">
+                <div key={k} className="rounded-md bg-[var(--color-panel2)] px-2.5 py-2">
                   <div className="text-[10px] text-[var(--color-dim2)]">{k}</div>
                   <div className="num text-[13px] font-semibold">{v}</div>
                 </div>
@@ -321,12 +321,12 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             <table className="mt-2 w-full text-[12px]">
               <tbody>
                 {a.levels.map((l) => (
-                  <tr key={`${l.label}-${l.price}`} className="border-b border-[var(--color-line)]/50 last:border-0">
+                  <tr key={`${l.label}-${l.price}`} className="border-b border-[var(--line-soft)] last:border-0">
                     <td className="py-1.5 text-[var(--color-dim)]">{l.label}</td>
                     <td className="num py-1.5 text-right font-medium">{money(l.price)}</td>
                     <td
                       className={`num py-1.5 pl-3 text-right ${
-                        l.distancePct >= 0 ? "text-[var(--color-up)]/80" : "text-[var(--color-down)]/80"
+                        l.distancePct >= 0 ? "text-[var(--up-soft)]" : "text-[var(--down-soft)]"
                       }`}
                     >
                       {pct(l.distancePct, 2)}
@@ -350,7 +350,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               href={`https://finance.yahoo.com/quote/${a.symbol}/news`}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-[11px] text-[#4cc2ff] hover:underline"
+              className="text-[11px] text-[var(--color-info)] hover:underline"
             >
               全部 ↗
             </a>
@@ -367,7 +367,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                     href={n.url}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="group block text-[12.5px] leading-snug text-[var(--color-text)] hover:text-[#4cc2ff]"
+                    className="group block text-[12.5px] leading-snug text-[var(--color-text)] hover:text-[var(--color-info)]"
                   >
                     {n.title}
                   </a>
@@ -418,7 +418,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                   : "—",
               ],
             ].map(([k, v]) => (
-              <div key={k} className="flex items-baseline justify-between gap-2 border-b border-[var(--color-line)]/50 pb-1.5">
+              <div key={k} className="flex items-baseline justify-between gap-2 border-b border-[var(--line-soft)] pb-1.5">
                 <span className="text-[11px] text-[var(--color-dim2)]">{k}</span>
                 <span className="num text-[11.5px] font-medium">{v}</span>
               </div>

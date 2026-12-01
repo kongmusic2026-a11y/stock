@@ -21,7 +21,7 @@ export default function NavLinks({ variant = "inline" }: { variant?: "inline" | 
             href={l.href}
             className={`flex-1 whitespace-nowrap border-b-2 px-2 py-2 text-center text-[12.5px] transition-colors ${
               isActive(l.href)
-                ? "border-[#1fd67f] text-white"
+                ? "border-[var(--color-up)] text-[var(--color-text)]"
                 : "border-transparent text-[var(--color-dim)]"
             }`}
           >
@@ -40,8 +40,8 @@ export default function NavLinks({ variant = "inline" }: { variant?: "inline" | 
           href={l.href}
           className={`whitespace-nowrap rounded-md px-2.5 py-1.5 transition-colors ${
             isActive(l.href)
-              ? "bg-[var(--color-panel2)] text-white"
-              : "text-[var(--color-dim)] hover:text-white"
+              ? "bg-[var(--color-panel2)] text-[var(--color-text)]"
+              : "text-[var(--color-dim)] hover:text-[var(--color-text)]"
           }`}
         >
           {l.label}

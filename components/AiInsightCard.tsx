@@ -45,9 +45,9 @@ export default function AiInsightCard({ symbol }: { symbol: string }) {
 
       {loading && (
         <div className="mt-2 space-y-2">
-          <div className="h-3 w-[92%] animate-pulse rounded bg-[#161d28]" />
-          <div className="h-3 w-[85%] animate-pulse rounded bg-[#161d28]" />
-          <div className="h-3 w-[60%] animate-pulse rounded bg-[#161d28]" />
+          <div className="h-3 w-[92%] animate-pulse rounded bg-[var(--color-panel2)]" />
+          <div className="h-3 w-[85%] animate-pulse rounded bg-[var(--color-panel2)]" />
+          <div className="h-3 w-[60%] animate-pulse rounded bg-[var(--color-panel2)]" />
           <p className="text-[10.5px] text-[var(--color-dim2)]">正在請模型閱讀行情與新聞…</p>
         </div>
       )}

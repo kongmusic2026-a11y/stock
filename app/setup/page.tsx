@@ -49,14 +49,14 @@ export default function SetupPage() {
           </h2>
           <CopyButton text={SETUP_SQL} />
         </div>
-        <pre className="max-h-[520px] overflow-auto bg-[#0a0e14] p-4 text-[10.5px] leading-relaxed text-[var(--color-dim)]">
+        <pre className="max-h-[520px] overflow-auto bg-[var(--color-panel2)] p-4 text-[10.5px] leading-relaxed text-[var(--color-dim)]">
           {SETUP_SQL}
         </pre>
       </div>
 
       <div className="card px-4 py-3">
         <h2 className="text-[12.5px] font-semibold">用 Supabase CLI（如果你有裝）</h2>
-        <pre className="mt-1.5 overflow-x-auto rounded-md bg-[#0a0e14] p-3 text-[11px] text-[var(--color-dim)]">
+        <pre className="mt-1.5 overflow-x-auto rounded-md bg-[var(--color-panel2)] p-3 text-[11px] text-[var(--color-dim)]">
 {`supabase link --project-ref yifgexgtbphiotdxosmh
 supabase db push`}
         </pre>

@@ -18,11 +18,11 @@ function riskLevel(a: Analysis): { level: number; label: string; color: string }
   level = Math.min(5, Math.max(1, level));
 
   const map = {
-    1: { label: "低風險", color: "#1fd67f" },
-    2: { label: "可控", color: "#1fd67f" },
-    3: { label: "中等風險", color: "#f5a524" },
-    4: { label: "高風險", color: "#ff8a5e" },
-    5: { label: "極高風險", color: "#ff4d5e" },
+    1: { label: "低風險", color: "var(--color-up)" },
+    2: { label: "可控", color: "var(--color-up)" },
+    3: { label: "中等風險", color: "var(--color-warn)" },
+    4: { label: "高風險", color: "var(--down-soft)" },
+    5: { label: "極高風險", color: "var(--color-down)" },
   } as const;
   const m = map[level as 1 | 2 | 3 | 4 | 5];
   return { level, label: m.label, color: m.color };
@@ -81,14 +81,14 @@ export default function RiskPanel({ analysis }: { analysis: Analysis }) {
           <span
             key={i}
             className="h-1.5 flex-1 rounded-full"
-            style={{ background: i <= r.level ? r.color : "#1c2431" }}
+            style={{ background: i <= r.level ? r.color : "var(--color-line)" }}
           />
         ))}
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         {facts.map((f) => (
-          <div key={f.k} className="rounded-md bg-[#0a0e14] px-2 py-1.5">
+          <div key={f.k} className="rounded-md bg-[var(--color-panel2)] px-2 py-1.5">
             <div className="text-[10px] text-[var(--color-dim2)]">{f.k}</div>
             <div
               className={`num text-[12.5px] font-semibold ${
@@ -104,7 +104,7 @@ export default function RiskPanel({ analysis }: { analysis: Analysis }) {
       {analysis.warnings.length > 0 && (
         <ul className="mt-3 space-y-2">
           {analysis.warnings.map((w, i) => (
-            <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-[var(--color-warn)]/90">
+            <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-[var(--color-warn)]">
               <span className="mt-[2px] shrink-0">⚠</span>
               <span>{w}</span>
             </li>

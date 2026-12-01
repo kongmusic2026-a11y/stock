@@ -31,7 +31,7 @@ export default function AutoRefresh({
 
   return (
     <span className="inline-flex items-center gap-1 text-[10px] text-[var(--color-dim2)]">
-      <span className="live-dot h-1 w-1 rounded-full bg-[#1fd67f]" />
+      <span className="live-dot h-1 w-1 rounded-full bg-[var(--color-up)]" />
       每 {Math.round(intervalMs / 1000)} 秒自動更新
       <span className="num opacity-60">·{tick}</span>
     </span>

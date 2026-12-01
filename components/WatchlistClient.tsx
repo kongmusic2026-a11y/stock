@@ -133,10 +133,10 @@ export default function WatchlistClient() {
           請到 Supabase → SQL Editor，貼上以下 SQL 並按 Run（只需做一次）。
           完成後重新載入此頁即可。
         </p>
-        <pre className="mt-3 max-h-[320px] overflow-auto rounded-md border border-[var(--color-line)] bg-[#0a0e14] p-3 text-[10.5px] leading-relaxed text-[var(--color-dim)]">
+        <pre className="mt-3 max-h-[320px] overflow-auto rounded-md border border-[var(--color-line)] bg-[var(--color-panel2)] p-3 text-[10.5px] leading-relaxed text-[var(--color-dim)]">
           {SETUP_SQL.slice(0, 1200)}…
         </pre>
-        <a href="/setup" className="mt-3 inline-block text-[12.5px] text-[#4cc2ff] hover:underline">
+        <a href="/setup" className="mt-3 inline-block text-[12.5px] text-[var(--color-info)] hover:underline">
           去 /setup 看完整 SQL 與複製按鈕 →
         </a>
       </div>
@@ -151,7 +151,7 @@ export default function WatchlistClient() {
         </p>
         <a
           href="/login?next=/watchlist"
-          className="mt-3 inline-block rounded-md bg-[#1fd67f] px-4 py-2 text-[12.5px] font-semibold text-black"
+          className="mt-3 inline-block rounded-md bg-[var(--color-up)] px-4 py-2 text-[12.5px] font-semibold text-black"
         >
           登入 / 註冊
         </a>
@@ -177,7 +177,7 @@ export default function WatchlistClient() {
           />
           <button
             disabled={busy}
-            className="rounded-md border border-[var(--color-line2)] px-3 py-1.5 text-[12px] text-[var(--color-dim)] hover:text-white disabled:opacity-50"
+            className="rounded-md border border-[var(--color-line2)] px-3 py-1.5 text-[12px] text-[var(--color-dim)] hover:text-[var(--color-text)] disabled:opacity-50"
           >
             加入
           </button>
@@ -185,13 +185,13 @@ export default function WatchlistClient() {
       </div>
 
       {error && (
-        <p className="rounded-md bg-[#ff4d5e]/10 px-3 py-2 text-[12px] text-[var(--color-down)]">{error}</p>
+        <p className="rounded-md bg-[var(--down-weak)] px-3 py-2 text-[12px] text-[var(--color-down)]">{error}</p>
       )}
 
       {rows.length === 0 ? (
         <div className="card p-10 text-center">
           <p className="text-[13px] text-[var(--color-dim)]">觀察名單還是空的。</p>
-          <a href="/" className="mt-2 inline-block text-[12.5px] text-[#4cc2ff] hover:underline">
+          <a href="/" className="mt-2 inline-block text-[12.5px] text-[var(--color-info)] hover:underline">
             去掃描今日機會 →
           </a>
         </div>
@@ -199,7 +199,7 @@ export default function WatchlistClient() {
         <div className="card overflow-x-auto">
           <table className="w-full text-[12.5px]">
             <thead>
-              <tr className="border-b border-[var(--color-line)] bg-[#0a0e14] text-[11px] uppercase tracking-wide text-[var(--color-dim2)]">
+              <tr className="border-b border-[var(--color-line)] bg-[var(--color-panel2)] text-[11px] uppercase tracking-wide text-[var(--color-dim2)]">
                 <th className="px-4 py-2 text-left">股票</th>
                 <th className="px-2 py-2 text-right">現價</th>
                 <th className="px-2 py-2 text-right">升幅</th>
@@ -217,9 +217,9 @@ export default function WatchlistClient() {
                 const dist =
                   q && r.target_entry ? ((r.target_entry - q.price) / q.price) * 100 : null;
                 return (
-                  <tr key={r.id} className="border-b border-[var(--color-line)]/60 last:border-0 hover:bg-[#10161f]">
+                  <tr key={r.id} className="border-b border-[var(--line-soft)] last:border-0 hover:bg-[var(--color-panel2)]">
                     <td className="px-4 py-2.5">
-                      <a href={`/stock/${r.symbol}`} className="num font-semibold hover:text-[#4cc2ff]">
+                      <a href={`/stock/${r.symbol}`} className="num font-semibold hover:text-[var(--color-info)]">
                         {r.symbol}
                       </a>
                       {r.note ? (
@@ -252,7 +252,7 @@ export default function WatchlistClient() {
                     <td className="num px-2 py-2.5 text-right text-[var(--color-dim)]">
                       {r.target_entry ? money(r.target_entry) : "—"}
                     </td>
-                    <td className="num px-2 py-2.5 text-right text-[var(--color-down)]/80">
+                    <td className="num px-2 py-2.5 text-right text-[var(--down-soft)]">
                       {r.stop_price ? money(r.stop_price) : "—"}
                     </td>
                     <td className="num px-2 py-2.5 text-right">

@@ -1,10 +1,10 @@
 import type { Factor, Verdict } from "@/lib/analysis/types";
 
 const VERDICT_STYLE: Record<Verdict, { bg: string; text: string; ring: string; label: string }> = {
-  STRONG_BUY: { bg: "bg-[#1fd67f]", text: "text-black", ring: "ring-[#1fd67f]/40", label: "強力買入" },
-  BUY: { bg: "bg-[#1fd67f]/15", text: "text-[#1fd67f]", ring: "ring-[#1fd67f]/30", label: "可買入" },
-  WAIT: { bg: "bg-[#f5a524]/15", text: "text-[#f5a524]", ring: "ring-[#f5a524]/30", label: "觀察" },
-  AVOID: { bg: "bg-[#ff4d5e]/12", text: "text-[#ff4d5e]", ring: "ring-[#ff4d5e]/30", label: "避免" },
+  STRONG_BUY: { bg: "bg-[var(--color-up)]", text: "text-black", ring: "ring-[var(--color-up)]/40", label: "強力買入" },
+  BUY: { bg: "bg-[var(--accent-weak)]", text: "text-[var(--color-up)]", ring: "ring-[var(--color-up)]/30", label: "可買入" },
+  WAIT: { bg: "bg-[var(--warn-weak)]", text: "text-[var(--color-warn)]", ring: "ring-[var(--color-warn)]/30", label: "觀察" },
+  AVOID: { bg: "bg-[var(--down-weak)]", text: "text-[var(--color-down)]", ring: "ring-[var(--color-down)]/30", label: "避免" },
 };
 
 export function VerdictBadge({
@@ -27,17 +27,17 @@ export function VerdictBadge({
 }
 
 export function scoreColor(score: number): string {
-  if (score >= 72) return "#1fd67f";
-  if (score >= 61) return "#7ee2b8";
-  if (score >= 50) return "#f5a524";
-  return "#ff4d5e";
+  if (score >= 72) return "var(--color-up)";
+  if (score >= 61) return "var(--up-soft)";
+  if (score >= 50) return "var(--color-warn)";
+  return "var(--color-down)";
 }
 
 export function ScoreBar({ score, width = 56 }: { score: number; width?: number }) {
   return (
     <div className="flex items-center gap-2">
       <div
-        className="h-1.5 overflow-hidden rounded-full bg-[#1a2230]"
+        className="h-1.5 overflow-hidden rounded-full bg-[var(--color-line)]"
         style={{ width }}
       >
         <div
@@ -71,7 +71,7 @@ export function FactorRow({ factor, max }: { factor: Factor; max: number }) {
       <div className="py-2.5 opacity-60">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-[12.5px] text-[var(--color-dim)]">{factor.label}</span>
-          <span className="rounded bg-[#161d28] px-1.5 py-0.5 text-[9.5px] text-[var(--color-dim2)]">
+          <span className="rounded bg-[var(--color-panel2)] px-1.5 py-0.5 text-[9.5px] text-[var(--color-dim2)]">
             資料不足
           </span>
         </div>
@@ -82,12 +82,12 @@ export function FactorRow({ factor, max }: { factor: Factor; max: number }) {
   const pct = max <= 0 ? 0 : Math.max(0, Math.min(1, factor.score / max));
   const color =
     factor.severity === "good"
-      ? "#1fd67f"
+      ? "var(--color-up)"
       : factor.severity === "warn"
-        ? "#f5a524"
+        ? "var(--color-warn)"
         : factor.severity === "bad"
-          ? "#ff4d5e"
-          : "#7b8899";
+          ? "var(--color-down)"
+          : "var(--color-dim)";
   return (
     <div className="py-2.5">
       <div className="flex items-baseline justify-between gap-3">
@@ -100,7 +100,7 @@ export function FactorRow({ factor, max }: { factor: Factor; max: number }) {
           <span className="text-[var(--color-dim2)]"> / {max}</span>
         </span>
       </div>
-      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#161d28]">
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--color-panel2)]">
         <div
           className="h-full rounded-full transition-all"
           style={{ width: `${Math.max(2, pct * 100)}%`, background: color }}

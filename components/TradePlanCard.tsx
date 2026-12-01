@@ -32,7 +32,7 @@ export default function TradePlanCard({
     {
       label: "入場區間",
       value: `$${num(plan.entryLow)} – $${num(plan.entryHigh)}`,
-      tone: "text-[#4cc2ff]",
+      tone: "text-[var(--color-info)]",
     },
     { label: "止損", value: `$${num(plan.stop)}`, tone: "text-[var(--color-down)]" },
     { label: "目標 1", value: `$${num(plan.target1)}`, tone: "text-[var(--color-up)]" },
@@ -48,10 +48,10 @@ export default function TradePlanCard({
         <span
           className={`rounded px-1.5 py-0.5 text-[10.5px] font-semibold ${
             plan.quality === "good"
-              ? "bg-[#1fd67f]/15 text-[#1fd67f]"
+              ? "bg-[var(--accent-weak)] text-[var(--color-up)]"
               : plan.quality === "marginal"
-                ? "bg-[#f5a524]/15 text-[#f5a524]"
-                : "bg-[#ff4d5e]/15 text-[#ff4d5e]"
+                ? "bg-[var(--warn-weak)] text-[var(--color-warn)]"
+                : "bg-[var(--down-weak)] text-[var(--color-down)]"
           }`}
         >
           R:R {plan.rr}:1
@@ -59,12 +59,12 @@ export default function TradePlanCard({
       </div>
 
       {plan.quality === "poor" && (
-        <div className="border-b border-[#ff4d5e]/25 bg-[#ff4d5e]/10 px-4 py-2 text-[11.5px] leading-relaxed text-[#ff8a95]">
+        <div className="border-b border-[var(--down-line)] bg-[var(--down-weak)] px-4 py-2 text-[11.5px] leading-relaxed text-[var(--down-soft)]">
           風報比只有 {plan.rr}:1 — 低於 1.4:1 的交易長期做落去會輸。建議直接跳過，或等價格回到更深支撐再重新評分。
         </div>
       )}
       {plan.quality === "marginal" && (
-        <div className="border-b border-[#f5a524]/25 bg-[#f5a524]/10 px-4 py-2 text-[11.5px] leading-relaxed text-[#f5a524]">
+        <div className="border-b border-[var(--warn-line)] bg-[var(--warn-weak)] px-4 py-2 text-[11.5px] leading-relaxed text-[var(--color-warn)]">
           風報比 {plan.rr}:1 只屬勉強可以。要麼等更好嘅入場價，要麼將目標改到目標 2。
         </div>
       )}
@@ -98,7 +98,7 @@ export default function TradePlanCard({
           </div>
         </div>
 
-        <p className="!mt-2.5 rounded-md bg-[#0a0e14] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--color-dim2)]">
+        <p className="!mt-2.5 rounded-md bg-[var(--color-panel2)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--color-dim2)]">
           以 ${accountSize.toLocaleString()} 帳戶、每筆風險 {riskPct}% 計算。
           {atEntry
             ? " 現價已在入場區間內 — 等 5 分鐘 K 收陽燭再落單。"
@@ -126,7 +126,7 @@ export default function TradePlanCard({
         </h4>
         <ul className="mt-1.5 space-y-1">
           {plan.invalidations.map((t, i) => (
-            <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-[var(--color-down)]/90">
+            <li key={i} className="flex gap-2 text-[11.5px] leading-relaxed text-[var(--down-soft)]">
               <span className="mt-[3px] shrink-0 text-[10px]">✕</span>
               <span>{t}</span>
             </li>

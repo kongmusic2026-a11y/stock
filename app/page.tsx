@@ -29,9 +29,18 @@ function PresetTabs({
           href={`/?preset=${p.id}`}
           className={`rounded-lg border px-3 py-1.5 text-[12.5px] transition-colors ${
             p.id === active
-              ? "border-[#1fd67f]/40 bg-[#1fd67f]/10 text-[#1fd67f]"
-              : "border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-dim)] hover:border-[var(--color-line2)] hover:text-white"
+              ? "font-medium"
+              : "border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-dim)] hover:border-[var(--color-line2)] hover:text-[var(--color-text)]"
           }`}
+          style={
+            p.id === active
+              ? {
+                  borderColor: "var(--up-line)",
+                  background: "var(--accent-weak)",
+                  color: "var(--color-up)",
+                }
+              : undefined
+          }
         >
           {p.label}
         </a>
@@ -86,9 +95,9 @@ export default async function HomePage({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-[var(--color-dim2)]">
-              <span className="live-dot h-1.5 w-1.5 rounded-full bg-[#1fd67f]" />
+              <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--color-up)]" />
               今日掃描 · {data.clock.label}
-              <span className="text-[var(--color-dim2)]/70">|</span>
+              <span className="text-[var(--dim-trans)]">|</span>
               <span className="normal-case tracking-normal">
                 最後交易日 {data.clock.sessionDate}
                 {data.clock.lastTradeTime ? ` · 收市 ${formatEt(data.clock.lastTradeTime)}` : ""}
@@ -113,7 +122,7 @@ export default async function HomePage({
             ).map(([sym, chg]) => (
               <div
                 key={sym}
-                className="rounded-lg border border-[var(--color-line)] bg-[var(--color-panel)]/80 px-2.5 py-1.5"
+                className="rounded-lg border border-[var(--color-line)] bg-[var(--panel-trans)] px-2.5 py-1.5"
               >
                 <div className="text-[10px] uppercase tracking-wide text-[var(--color-dim2)]">{sym}</div>
                 <Delta value={chg} />
@@ -159,7 +168,7 @@ export default async function HomePage({
                 className="rounded-md border border-[var(--color-line)] bg-[var(--color-panel)] px-2 py-0.5 text-[var(--color-dim)]"
               >
                 {name}
-                <span className="num ml-1 text-[#1fd67f]">{n}</span>
+                <span className="num ml-1 text-[var(--color-up)]">{n}</span>
               </span>
             ))}
           </div>

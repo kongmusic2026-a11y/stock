@@ -123,19 +123,19 @@ export default function LoginForm({ next }: { next: string }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-md bg-[#1fd67f] py-2 text-[13px] font-semibold text-black transition-opacity disabled:opacity-50"
+            className="w-full rounded-md bg-[var(--color-up)] py-2 text-[13px] font-semibold text-black transition-opacity disabled:opacity-50"
           >
             {busy ? "處理中…" : mode === "signin" ? "登入" : "註冊"}
           </button>
         </form>
 
         {msg && (
-          <p className="mt-3 rounded-md bg-[#ff4d5e]/10 px-3 py-2 text-[11.5px] leading-relaxed text-[var(--color-down)]">
+          <p className="mt-3 rounded-md bg-[var(--down-weak)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--color-down)]">
             {msg}
           </p>
         )}
         {info && (
-          <p className="mt-3 rounded-md bg-[#4cc2ff]/10 px-3 py-2 text-[11.5px] leading-relaxed text-[#4cc2ff]">
+          <p className="mt-3 rounded-md bg-[var(--info-weak)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--color-info)]">
             {info}
           </p>
         )}
@@ -146,7 +146,7 @@ export default function LoginForm({ next }: { next: string }) {
             setMsg(null);
             setInfo(null);
           }}
-          className="mt-4 text-[12px] text-[var(--color-dim)] underline-offset-2 hover:text-white hover:underline"
+          className="mt-4 text-[12px] text-[var(--color-dim)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
         >
           {mode === "signin" ? "未有帳號？註冊" : "已有帳號？登入"}
         </button>

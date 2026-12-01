@@ -13,7 +13,8 @@ export interface ChartBar {
 export interface VolumeBar {
   time: number;
   value: number;
-  color: string;
+  /** true when the candle closed up — the chart resolves the actual colour */
+  up: boolean;
 }
 
 export interface LinePoint {
@@ -120,11 +121,7 @@ export function buildChartPayload(
   for (const c of all) {
     const t = c.t + offset;
     candles.push({ time: t, open: c.o, high: c.h, low: c.l, close: c.c });
-    volume.push({
-      time: t,
-      value: c.v,
-      color: c.c >= c.o ? "rgba(31,214,127,0.35)" : "rgba(255,77,94,0.32)",
-    });
+    volume.push({ time: t, value: c.v, up: c.c >= c.o });
 
     const i = index.get(c.t);
     if (i !== undefined) {

@@ -1,18 +1,96 @@
 @import "tailwindcss";
 
+/* ── palette ────────────────────────────────────────────────────────────────
+   Every surface/text colour is a variable so the light theme only has to
+   override this block. Accents are tuned per theme: the dark-theme green is
+   unreadable on white.
+   ─────────────────────────────────────────────────────────────────────────── */
+:root,
+[data-theme="dark"] {
+  --ink: #07090d;
+  --panel: #0c1017;
+  --panel2: #11161f;
+  --line: #1c2431;
+  --line2: #2a3546;
+  --dim: #7b8899;
+  --dim2: #5a6675;
+  --text: #e6edf5;
+
+  --up: #1fd67f;
+  --up-soft: #7ee2b8;
+  --down: #ff4d5e;
+  --down-soft: #ff8a95;
+  --warn: #f5a524;
+  --info: #4cc2ff;
+  --ma20: #b06cff;
+  --accent-weak: rgba(31, 214, 127, 0.12);
+  --down-weak: rgba(255, 77, 94, 0.12);
+  --warn-weak: rgba(245, 165, 36, 0.12);
+  --info-weak: rgba(76, 194, 255, 0.12);
+
+  --grid-line: rgba(255, 255, 255, 0.035);
+  --vol-up: rgba(31, 214, 127, 0.35);
+  --vol-down: rgba(255, 77, 94, 0.32);
+  --crosshair: #3a4a60;
+  --up-line: color-mix(in srgb, var(--up) 45%, transparent);
+  --down-line: color-mix(in srgb, var(--down) 35%, transparent);
+  --warn-line: color-mix(in srgb, var(--warn) 35%, transparent);
+  --info-line: color-mix(in srgb, var(--info) 40%, transparent);
+  --line-soft: color-mix(in srgb, var(--line) 65%, transparent);
+  --panel-trans: color-mix(in srgb, var(--panel) 85%, transparent);
+  --dim-trans: color-mix(in srgb, var(--dim2) 70%, transparent);
+  --webull-line: color-mix(in srgb, var(--webull) 35%, transparent);
+  --brand-2: #0f8a52;
+  --webull: #2b6cff;
+  --webull-weak: rgba(43, 108, 255, 0.12);
+}
+
+[data-theme="light"] {
+  --ink: #f4f6fa;
+  --panel: #ffffff;
+  --panel2: #eef2f7;
+  --line: #e2e7ef;
+  --line2: #c9d2de;
+  --dim: #5a6678;
+  --dim2: #8792a4;
+  --text: #0f172a;
+
+  --up: #07925a;
+  --up-soft: #0f9d63;
+  --down: #d81f36;
+  --down-soft: #c0182c;
+  --warn: #a86400;
+  --info: #0b6ea8;
+  --ma20: #7c3aed;
+  --accent-weak: rgba(7, 146, 90, 0.1);
+  --down-weak: rgba(216, 31, 54, 0.09);
+  --warn-weak: rgba(168, 100, 0, 0.1);
+  --info-weak: rgba(11, 110, 168, 0.1);
+
+  --grid-line: rgba(15, 23, 42, 0.05);
+  --vol-up: rgba(7, 146, 90, 0.4);
+  --vol-down: rgba(216, 31, 54, 0.35);
+  --crosshair: #8b96a8;
+  --brand-2: #0b7a49;
+  --webull: #1d4ed8;
+  --webull-weak: rgba(29, 78, 216, 0.1);
+}
+
 @theme {
-  --color-ink: #07090d;
-  --color-panel: #0c1017;
-  --color-panel2: #11161f;
-  --color-line: #1c2431;
-  --color-line2: #2a3546;
-  --color-dim: #7b8899;
-  --color-dim2: #5a6675;
-  --color-text: #e6edf5;
-  --color-up: #1fd67f;
-  --color-down: #ff4d5e;
-  --color-warn: #f5a524;
-  --color-info: #4cc2ff;
+  --color-ink: var(--ink);
+  --color-panel: var(--panel);
+  --color-panel2: var(--panel2);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-dim: var(--dim);
+  --color-dim2: var(--dim2);
+  --color-text: var(--text);
+
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
 }
 
@@ -42,11 +120,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #232e3d;
+  background: var(--color-line2);
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #33435a;
+  background: var(--color-dim2);
 }
 
 .num {
@@ -55,9 +133,14 @@ body {
 }
 
 .card {
-  background: linear-gradient(180deg, #0d1219 0%, #0a0e14 100%);
+  background: var(--color-panel);
   border: 1px solid var(--color-line);
   border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+[data-theme="dark"] .card {
+  background: linear-gradient(180deg, #0d1219 0%, #0a0e14 100%);
+  box-shadow: none;
 }
 
 .glow-up {
@@ -69,8 +152,8 @@ body {
 
 .grid-bg {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 44px 44px;
 }
 

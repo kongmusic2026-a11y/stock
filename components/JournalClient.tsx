@@ -235,10 +235,10 @@ export default function JournalClient({
         <p className="mt-2 text-[12.5px] text-[var(--color-dim)]">
           到 Supabase → SQL Editor 貼上 /setup 頁的 SQL 並執行一次即可。
         </p>
-        <pre className="mt-3 max-h-[220px] overflow-auto rounded-md border border-[var(--color-line)] bg-[#0a0e14] p-3 text-[10.5px] text-[var(--color-dim)]">
+        <pre className="mt-3 max-h-[220px] overflow-auto rounded-md border border-[var(--color-line)] bg-[var(--color-panel2)] p-3 text-[10.5px] text-[var(--color-dim)]">
           {SETUP_SQL.slice(0, 600)}…
         </pre>
-        <a href="/setup" className="mt-3 inline-block text-[12.5px] text-[#4cc2ff] hover:underline">
+        <a href="/setup" className="mt-3 inline-block text-[12.5px] text-[var(--color-info)] hover:underline">
           去 /setup →
         </a>
       </div>
@@ -251,7 +251,7 @@ export default function JournalClient({
         <p className="text-[13px] text-[var(--color-dim)]">交易紀錄需要登入。</p>
         <a
           href="/login?next=/journal"
-          className="mt-3 inline-block rounded-md bg-[#1fd67f] px-4 py-2 text-[12.5px] font-semibold text-black"
+          className="mt-3 inline-block rounded-md bg-[var(--color-up)] px-4 py-2 text-[12.5px] font-semibold text-black"
         >
           登入 / 註冊
         </a>
@@ -272,7 +272,7 @@ export default function JournalClient({
       </div>
 
       {error && (
-        <p className="rounded-md bg-[#ff4d5e]/10 px-3 py-2 text-[12px] text-[var(--color-down)]">{error}</p>
+        <p className="rounded-md bg-[var(--down-weak)] px-3 py-2 text-[12px] text-[var(--color-down)]">{error}</p>
       )}
 
       {/* today's risk budget */}
@@ -288,12 +288,12 @@ export default function JournalClient({
             </span>
           </span>
         </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#161d28]">
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--color-panel2)]">
           <div
             className="h-full rounded-full transition-all"
             style={{
               width: `${Math.min(100, budget.pct)}%`,
-              background: budget.pct > 90 ? "#ff4d5e" : budget.pct > 50 ? "#f5a524" : "#1fd67f",
+              background: budget.pct > 90 ? "var(--color-down)" : budget.pct > 50 ? "var(--color-warn)" : "var(--color-up)",
             }}
           />
         </div>
@@ -385,7 +385,7 @@ export default function JournalClient({
             </thead>
             <tbody>
               {stats.buckets.map((b) => (
-                <tr key={b.label} className="border-t border-[var(--color-line)]/50">
+                <tr key={b.label} className="border-t border-[var(--line-soft)]">
                   <td className="py-1.5 text-[var(--color-dim)]">{b.label}</td>
                   <td className="num py-1.5 text-right">{b.n}</td>
                   <td className="num py-1.5 text-right">
@@ -437,7 +437,7 @@ export default function JournalClient({
           ))}
           <button
             disabled={busy}
-            className="mt-auto rounded-md bg-[#1fd67f] py-1.5 text-[12px] font-semibold text-black disabled:opacity-50"
+            className="mt-auto rounded-md bg-[var(--color-up)] py-1.5 text-[12px] font-semibold text-black disabled:opacity-50"
           >
             {busy ? "…" : "新增"}
           </button>
@@ -463,9 +463,9 @@ export default function JournalClient({
             </thead>
             <tbody>
               {open.map((t) => (
-                <tr key={t.id} className="border-t border-[var(--color-line)]/50">
+                <tr key={t.id} className="border-t border-[var(--line-soft)]">
                   <td className="px-4 py-2">
-                    <a href={`/stock/${t.symbol}`} className="num font-semibold hover:text-[#4cc2ff]">
+                    <a href={`/stock/${t.symbol}`} className="num font-semibold hover:text-[var(--color-info)]">
                       {t.symbol}
                     </a>
                     {t.score_at_entry != null && (
@@ -476,7 +476,7 @@ export default function JournalClient({
                   </td>
                   <td className="num px-2 py-2 text-right">{money(t.entry_price)}</td>
                   <td className="num px-2 py-2 text-right">{t.shares}</td>
-                  <td className="num px-2 py-2 text-right text-[var(--color-down)]/80">
+                  <td className="num px-2 py-2 text-right text-[var(--down-soft)]">
                     {t.stop_price ? money(t.stop_price) : "—"}
                   </td>
                   <td className="num px-2 py-2 text-right text-[var(--color-dim2)]">
@@ -497,14 +497,14 @@ export default function JournalClient({
                           className="num w-20 rounded border border-[var(--color-line2)] bg-[var(--color-panel2)] px-1.5 py-0.5 text-[11px] outline-none"
                           placeholder="平倉價"
                         />
-                        <button onClick={close} className="text-[11px] text-[#1fd67f]">
+                        <button onClick={close} className="text-[11px] text-[var(--color-up)]">
                           確認
                         </button>
                       </span>
                     ) : (
                       <button
                         onClick={() => setClosing({ id: t.id, price: "" })}
-                        className="text-[11px] text-[var(--color-dim)] hover:text-white"
+                        className="text-[11px] text-[var(--color-dim)] hover:text-[var(--color-text)]"
                       >
                         平倉
                       </button>
@@ -543,9 +543,9 @@ export default function JournalClient({
                 const pnl = pnlOf(t) ?? 0;
                 const r = rOf(t);
                 return (
-                  <tr key={t.id} className="border-t border-[var(--color-line)]/50">
+                  <tr key={t.id} className="border-t border-[var(--line-soft)]">
                     <td className="px-4 py-2">
-                      <a href={`/stock/${t.symbol}`} className="num font-semibold hover:text-[#4cc2ff]">
+                      <a href={`/stock/${t.symbol}`} className="num font-semibold hover:text-[var(--color-info)]">
                         {t.symbol}
                       </a>
                     </td>

@@ -35,14 +35,14 @@ export default function LivePrice({
 
   const up = changePct >= 0;
   const liveColor =
-    flash === "up" ? "#1fd67f" : flash === "down" ? "#ff4d5e" : up ? "#1fd67f" : "#ff4d5e";
+    flash === "up" ? "var(--color-up)" : flash === "down" ? "var(--color-down)" : up ? "var(--color-up)" : "var(--color-down)";
 
   return (
     <div className="text-right">
       <div className="flex items-center justify-end gap-1.5">
         <span
           className={`h-1.5 w-1.5 rounded-full ${status === "live" ? "live-dot" : ""}`}
-          style={{ background: status === "live" ? "#1fd67f" : "#5a6675" }}
+          style={{ background: status === "live" ? "var(--color-up)" : "var(--color-dim2)" }}
           title={
             status === "live"
               ? "即時報價中"
