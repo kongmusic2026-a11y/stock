@@ -510,7 +510,9 @@ export default function ScanTable({
                   <RiskPips risk={r.quick.risk} />
                 </td>
                 <td className="py-1.5 pl-1 pr-3">
-                  <div className="flex items-center justify-end gap-2.5">
+                  {/* spark sits top-right (it describes today's price action),
+                      verdict stays bottom-right where the eye lands last */}
+                  <div className="flex items-start justify-end gap-2.5">
                     <RowSpark
                       symbol={r.symbol}
                       exchange={r.exchange}
@@ -520,7 +522,7 @@ export default function ScanTable({
                       fadeWindow={fadeWindow}
                       minPump={minPump}
                     />
-                    <div className="flex w-[72px] shrink-0 flex-col items-end gap-0.5">
+                    <div className="flex w-[72px] shrink-0 flex-col items-end gap-0.5 pt-0.5">
                       {isVerifying(r) ? (
                         <span className="rounded bg-[var(--color-panel2)] px-1.5 py-0.5 text-[10.5px] text-[var(--color-dim2)]">
                           核實中
