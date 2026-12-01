@@ -94,7 +94,7 @@ function fetchOnce(fullSymbol: string, opts: TvBarsOptions): Promise<Candle[]> {
       send("resolve_symbol", [
         chartSession,
         symbolId,
-        `={"adjustment":"splits","symbol":"${fullSymbol}"}`,
+        `={"adjustment":"splits","symbol":"${fullSymbol}","session":"extended"}`,
       ]);
       send("create_series", [chartSession, seriesId, "s1", symbolId, resolution, count, ""]);
     });
