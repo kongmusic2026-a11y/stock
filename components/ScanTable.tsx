@@ -94,7 +94,10 @@ export default function ScanTable({
   const livePrice = (r: ScanRow) => liveMidPrice(r) ?? tape[r.symbol]?.price ?? r.price;
   const liveChange = (r: ScanRow) => {
     const mid = liveMidPrice(r);
-    if (mid !== null && r.prevClose && r.prevClose > 0) return ((mid - r.prevClose) / r.prevClose) * 100;
+    // The pre-market gap is measured against the LAST REGULAR CLOSE (r.price),
+    // not against r.prevClose — that one is the close before the last session,
+    // so using it shows yesterday's move instead of the overnight gap.
+    if (mid !== null && r.price > 0) return ((mid - r.price) / r.price) * 100;
     return tape[r.symbol]?.changePct ?? (mode === "premarket" ? (r.premarketChangePct ?? r.changePct) : r.changePct);
   };
   const livePullback = (r: ScanRow) =>
@@ -121,10 +124,18 @@ export default function ScanTable({
   const [viewMode, setViewMode] = useState<"table" | "matrix">("table");
   const sparkV = useSyncExternalStore(subscribeSpark, getSparkVersion, getSparkVersion);
 
+  /** last regular close implied by the snapshot's own price/change pair */
+  const lastRegularClose = (r: ScanRow): number | null => {
+    if (!r.price || r.price <= 0 || r.changePct === null) return null;
+    const base = r.price / (1 + r.changePct / 100);
+    return base > 0 ? base : null;
+  };
+
   const premarketLive = (r: ScanRow) => {
     const mid = liveMidPrice(r);
-    if (mid === null || !r.prevClose || r.prevClose <= 0) return null;
-    return ((mid - r.prevClose) / r.prevClose) * 100;
+    const base = lastRegularClose(r);
+    if (mid === null || base === null) return null;
+    return ((mid - base) / base) * 100;
   };
 
   const matchesFade = (r: ScanRow) =>
@@ -562,9 +573,9 @@ export default function ScanTable({
                       value={
                         // live tape first — that is the only genuinely ticking
                         // number; then the vendor snapshot
-                        premarketLive(r) ??
-                        r.premarketChangePct ??
-                        (session === "pre" ? r.changePct : null)
+                        // Trust the vendor pair: changePct is already measured
+                        // against the last regular close (verified vs Yahoo).
+                        r.premarketChangePct ?? (session === "pre" ? r.changePct : null)
                       }
                       dp={1}
                     />
