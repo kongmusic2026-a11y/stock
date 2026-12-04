@@ -1,0 +1,4 @@
+.probe/
+.next/
+node_modules/
+scripts/

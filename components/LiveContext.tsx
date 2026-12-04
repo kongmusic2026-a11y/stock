@@ -61,9 +61,19 @@ export function LiveProvider({
           price?: number; at?: number; bid?: number | null; ask?: number | null;
           volume?: number | null; premarketChangePct?: number | null; error?: string;
         };
-        const price = j?.price;
-        if (cancelled || !price || price <= 0 || j.error) return;
-        const key = `${price}@wb`;
+        if (cancelled || j.error) return;
+        const bid = j?.bid ?? null;
+        const ask = j?.ask ?? null;
+        const mid = bid && ask && bid > 0 && ask > 0 ? (bid + ask) / 2 : null;
+        // Before the bell the snapshot's "last trade" is hours old; the book
+        // is the live market. When the print is stale, the mid IS the price.
+        const ageSec = (Date.now() - (j?.at ?? 0)) / 1000;
+        const stale = !Number.isFinite(ageSec) || ageSec > 120;
+        const price = stale && mid !== null ? mid : j?.price;
+        if (!price || price <= 0) return;
+        // Key on the book too: a moving bid/ask is a live market even when no
+        // trade has printed, and the chart must follow it.
+        const key = `${Number(price).toFixed(4)}@${bid}@${ask}@wb`;
         if (key === wbLast.current) return;
         wbLast.current = key;
         seq.current += 1;
@@ -74,12 +84,12 @@ export function LiveProvider({
             change: null,
             changePct: j.premarketChangePct ?? null,
             volume: j.volume ?? null,
-            bid: j.bid ?? null,
-            ask: j.ask ?? null,
+            bid,
+            ask,
             high: null,
             low: null,
-            time: Math.floor((j.at ?? Date.now()) / 1000),
-            synthetic: false,
+            time: Math.floor(Date.now() / 1000),
+            synthetic: stale,
             seq: seq.current,
           },
           connected: true,
