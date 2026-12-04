@@ -122,33 +122,42 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
 
           const payload = msg.p?.[1] as { n?: string; v?: Record<string, number> } | undefined;
           const v = payload?.v ?? {};
-          if (v.lp === undefined && v.bid === undefined && v.ask === undefined) continue;
+          const hasLp = v.lp !== undefined && v.lp !== null;
+          const hasMid = v.bid !== undefined && v.ask !== undefined && v.bid > 0 && v.ask > 0;
+          // Pre-market TradingView sends ntc (night close) when the book is
+          // empty (bid/ask = 0), and sometimes sends nothing price-like at all.
+          const hasNtc = v.ntc !== undefined && v.ntc !== null && v.ntc > 0;
+          if (!hasLp && !hasMid && !hasNtc) continue;
 
           const nowSec = Math.floor(Date.now() / 1000);
-          // Before the bell TradingView quotes bid/ask only; the mid is the
-          // best live price we have, and the chart needs *something* to draw.
-          const mid =
-            v.bid !== undefined && v.ask !== undefined && v.bid > 0 && v.ask > 0
-              ? (v.bid + v.ask) / 2
-              : null;
 
-          // The feed also replays the last regular-session print, whose lp_time
-          // is the previous close (hours old). Stamping that as "now" drew a
-          // fake candle; stamping it truthfully dragged the seconds chart's
-          // time axis back half a day. Only a print younger than 2 minutes
-          // counts as live; otherwise use the mid and let the old print go.
-          const hasLp = v.lp !== undefined && v.lp !== null;
+          // The feed replays the last regular-session print (hours old), which
+          // once dragged the seconds axis back half a day. Only a print younger
+          // than 2 minutes counts as live.
           const lpTime = hasLp ? (v.lp_time ?? nowSec) : null;
           const lpFresh = hasLp && lpTime !== null && nowSec - lpTime <= 120;
-          const livePrice = lpFresh ? v.lp : mid;
+
+          const ntcTime = hasNtc ? (v.ntc_time ?? nowSec) : null;
+
+          // Priority: fresh print > live book mid > night close.
+          const livePrice = lpFresh
+            ? v.lp
+            : hasMid
+              ? (v.bid + v.ask) / 2
+              : hasNtc
+                ? v.ntc
+                : null;
           if (livePrice === null || livePrice === undefined) continue;
+
+          const synthetic = !lpFresh;
+          const tickTime = lpFresh && lpTime !== null ? lpTime : ntcTime ?? nowSec;
 
           send("tick", {
             symbol: payload?.n ?? full,
             price: livePrice,
             synthetic: !lpFresh,
-            change: lpFresh ? (v.ch ?? null) : null,
-            changePct: lpFresh ? (v.chp ?? null) : null,
+            change: lpFresh ? (v.ch ?? null) : hasNtc ? (v.nch ?? null) : null,
+            changePct: lpFresh ? (v.chp ?? null) : hasNtc ? (v.nchp ?? null) : null,
             volume: v.volume ?? null,
             bid: v.bid ?? null,
             ask: v.ask ?? null,
@@ -156,9 +165,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ symb
             low: v.low_price ?? null,
             open: v.open_price ?? null,
             prevClose: v.prev_close_price ?? null,
-            // Synthetic mid ticks are always "now"; a fresh print keeps its
-            // exchange timestamp.
-            time: lpFresh && lpTime !== null ? lpTime : nowSec,
+            time: tickTime,
           });
         }
       });
