@@ -7,6 +7,7 @@ import { formatEt, getMarketClock } from "@/lib/market/clock";
 import { buildChartPayload } from "@/lib/analysis/chart";
 import PriceChart from "@/components/PriceChart";
 import TickTape from "@/components/TickTape";
+import ChecklistCard, { type ChecklistInput } from "@/components/ChecklistCard";
 import TradePlanCard from "@/components/TradePlanCard";
 import RiskPanel from "@/components/RiskPanel";
 import StockActions from "@/components/StockActions";
@@ -267,6 +268,23 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </section>
 
           <AiInsightCard symbol={a.symbol} />
+
+          <ChecklistCard
+            symbol={a.symbol}
+            data={{
+              price: a.quote.price,
+              changePct: a.quote.changePct,
+              rvol: a.quote.rvol,
+              vwap: a.quote.vwap,
+              dayHigh: a.quote.dayHigh,
+              floatShares: a.quote.floatShares,
+              atrPct: a.quote.atrPct,
+              premarketChangePct: a.quote.premarketChangePct,
+              volume: a.quote.volume,
+              avgVolume10d: a.quote.avgVolume10d,
+              warnings: a.warnings,
+            } satisfies ChecklistInput}
+          />
 
           <section className="card px-5 py-4">
             <div className="flex items-baseline justify-between">

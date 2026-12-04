@@ -138,6 +138,21 @@ export default function ScanTable({
     return ((mid - base) / base) * 100;
   };
 
+  /** Gapper quality: gap size + pre-market volume + float tiering */
+  const gapTier = (r: ScanRow) => {
+    const g = r.premarketChangePct ?? (session === "pre" ? r.changePct : null);
+    if (g === null) return null;
+    const vol = r.premarketVolume;
+    const fl = r.floatShares;
+    if (g < -5) return { l: "倒水", c: "var(--color-down)", t: "盤前倒水超過 5% — 跳空向下，唔係我哋狩獵嘅形態" };
+    if (g > 30) return { l: "追高", c: "var(--color-down)", t: "盤前已升 30%+ — 開市追入風險極高" };
+    if (g >= 3 && vol !== null && vol >= 500_000 && fl !== null && fl >= 1e7 && fl <= 2e8)
+      return { l: "A", c: "var(--color-up)", t: `A 級：盤前 ${g.toFixed(1)}%、量 ${compact(vol)}、流通 ${compact(fl)} — 最理想嘅 gap 形態` };
+    if (g >= 3 && vol !== null && vol >= 100_000)
+      return { l: "B", c: "var(--color-warn)", t: `B 級：盤前 ${g.toFixed(1)}%、量 ${compact(vol)} — 可以留意，量再放大先追` };
+    return { l: "C", c: "var(--color-dim2)", t: "C 級：盤前量不足或升幅普通 — 觀望" };
+  };
+
   const matchesFade = (r: ScanRow) =>
     Boolean(
       detectPumpFade(getSpark(r.symbol)?.daily, tape[r.symbol]?.price ?? null, fadeWindow, minPump)
@@ -579,11 +594,22 @@ export default function ScanTable({
                       }
                       dp={1}
                     />
-                    <span
-                      className="num text-[9px] text-[var(--color-dim2)]"
-                      title={r.premarketVolume ? "盤前成交量" : "上游未提供盤前成交量"}
-                    >
-                      {r.premarketVolume ? compact(r.premarketVolume) : "—"}
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="num text-[9px] text-[var(--color-dim2)]"
+                        title={r.premarketVolume ? "盤前成交量" : "上游未提供盤前成交量"}
+                      >
+                        {r.premarketVolume ? compact(r.premarketVolume) : "—"}
+                      </span>
+                      {session === "pre" && gapTier(r) && (
+                        <span
+                          className="rounded px-0.5 text-[8.5px] font-bold leading-[12px]"
+                          style={{ color: gapTier(r)!.c, border: `1px solid ${gapTier(r)!.c}` }}
+                          title={gapTier(r)!.t}
+                        >
+                          {gapTier(r)!.l}
+                        </span>
+                      )}
                     </span>
                   </div>
                 </td>
