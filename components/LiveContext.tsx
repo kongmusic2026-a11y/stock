@@ -34,15 +34,68 @@ export function LiveProvider({
   symbol,
   exchange,
   children,
+  pollWebull = true,
 }: {
   symbol: string;
   exchange: string;
   children: React.ReactNode;
+  /** Webull poll is for pre/post-market, when the TV feed is nearly silent */
+  pollWebull?: boolean;
 }) {
   const [state, setState] = useState<LiveState>({ tick: null, connected: false, status: "connecting" });
   const seq = useRef(0);
   const esRef = useRef<EventSource | null>(null);
   const lastKey = useRef<string | null>(null);
+
+  // Webull snapshot poller: TV's pre-market frames are sparse (the book is
+  // often empty and ntc only prints occasionally), so NASDAQ symbols get a
+  // 2.5s poll of the real last trade on top of the stream.
+  const wbLast = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pollWebull || exchange !== "NASDAQ") return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/webull/snap/${encodeURIComponent(symbol)}`, { cache: "no-store" });
+        const j = (await res.json()) as {
+          price?: number; at?: number; bid?: number | null; ask?: number | null;
+          volume?: number | null; premarketChangePct?: number | null; error?: string;
+        };
+        const price = j?.price;
+        if (cancelled || !price || price <= 0 || j.error) return;
+        const key = `${price}@wb`;
+        if (key === wbLast.current) return;
+        wbLast.current = key;
+        seq.current += 1;
+        setState({
+          tick: {
+            symbol,
+            price,
+            change: null,
+            changePct: j.premarketChangePct ?? null,
+            volume: j.volume ?? null,
+            bid: j.bid ?? null,
+            ask: j.ask ?? null,
+            high: null,
+            low: null,
+            time: Math.floor((j.at ?? Date.now()) / 1000),
+            synthetic: false,
+            seq: seq.current,
+          },
+          connected: true,
+          status: "live",
+        });
+      } catch {
+        /* webull down -> stream still feeds */
+      }
+    };
+    void poll();
+    const id = setInterval(poll, 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [symbol, exchange, pollWebull]);
 
   useEffect(() => {
     let cancelled = false;

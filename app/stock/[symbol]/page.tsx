@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { analyzeSymbol } from "@/lib/analysis/engine";
 import { getMarketContext } from "@/lib/market/tradingview";
 import { getIntradayCandles } from "@/lib/market/intraday";
-import { formatEt } from "@/lib/market/clock";
+import { formatEt, getMarketClock } from "@/lib/market/clock";
 import { buildChartPayload } from "@/lib/analysis/chart";
 import PriceChart from "@/components/PriceChart";
 import TickTape from "@/components/TickTape";
@@ -57,6 +57,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   const riskPct = Number(process.env.NEXT_PUBLIC_RISK_PCT ?? 0.75) || 0.75;
 
   const ctx = await getMarketContext();
+  const clock = await getMarketClock();
 
   let analysis;
   try {
@@ -104,7 +105,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       : [];
 
   return (
-    <LiveProvider symbol={a.symbol} exchange={a.exchange}>
+    <LiveProvider symbol={a.symbol} exchange={a.exchange} pollWebull={clock.status !== "open"}>
     <div className="space-y-4">
       {/* ── header ─────────────────────────────────────────────── */}
       <section className="card px-5 py-4">
